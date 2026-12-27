@@ -77,7 +77,7 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px calc(1
 .hungry{color:var(--bad)}
 </style>
 <section class="tab" id="t-folk" hidden>
-  <div><span id="folkline"></span> <span class="hungry small" id="hungry" hidden>· hungry, working at half pace</span></div>
+  <div><span id="folkline"></span> <span class="small" id="hungry" hidden></span></div>
   <div class="tab" id="jobs"></div>
 </section>
 
@@ -194,14 +194,14 @@ const JOBS = [
 const BLD = [
   {id:'shelter',  n:'Lean-to',      d:'A roof of wreck timber. Someone may see the smoke.', c:{wood:10}, max:1, req:s=>s.tot>=8},
   {id:'hut',      n:'Hut',          d:'Room for two more folk. Twenty at most.', c:{wood:30, kelp:10}, lin:1, max:20, req:s=>s.b.shelter},
-  {id:'weir',     n:'Fishing weir', d:'Folk can fish. From now on, folk eat.',  c:{wood:60, kelp:30}, max:1, req:s=>s.b.shelter},
+  {id:'weir',     n:'Fishing weir', d:'Folk can fish. Well-fed folk work 25% faster.',  c:{wood:60, kelp:30}, max:1, req:s=>s.b.shelter},
   {id:'store',    n:'Storehouse',   d:'Doubles the room in every store.',       c:{wood:25}, cf:() => ({wood: Math.round(cap('wood') / 4)}), req:s=>s.b.shelter},
   {id:'pans',     n:'Salt pans',    d:'Folk can boil kelp ash into salt.',      c:{wood:120, kelp:60}, max:1, req:s=>s.b.weir},
   {id:'ropewalk', n:'Ropewalk',     d:'Folk can twist kelp into rope.',         c:{wood:150, kelp:100}, max:1, req:s=>s.b.weir},
   {id:'press',    n:'Oil press',    d:'Folk can press fish for lamp oil.',      c:{wood:200, salt:40}, max:1, req:s=>s.b.pans},
   {id:'sawpit',   n:'Sawpit',       d:'Folk can saw driftwood into planks.',    c:{wood:300, rope:30}, max:1, req:s=>s.b.ropewalk},
   {id:'kiln',     n:'Glass kiln',   d:'Folk can blow glass from salt and fire.',c:{plank:80, salt:80}, max:1, req:s=>s.b.sawpit},
-  {id:'smoke',    n:'Smokehouse',   d:'Folk eat 15% less fish.',                c:{wood:120, salt:60}, k:2, max:4, req:s=>s.b.pans},
+  {id:'smoke',    n:'Smokehouse',   d:'Folk need 15% less fish to stay well fed.',                c:{wood:120, salt:60}, k:2, max:4, req:s=>s.b.pans},
   {id:'cottage',  n:'Cottage',      d:'Room for five more folk. Twenty at most.', c:{plank:60, glass:20}, lin:1, max:20, req:s=>s.b.kiln},
   {id:'long',     n:'Longhouse',    d:'Room for twelve more folk. Twenty at most.', c:{plank:400, glass:100, brass:40}, lin:1, max:20, req:s=>s.b.boat},
   {id:'terrace',  n:'Harbour terrace', d:'Room for thirty more folk.',           c:{plank:5000, glass:1500, brass:800}, k:1.15, req:s=>(s.b.long|0) >= 10},
@@ -244,7 +244,7 @@ const K = i => S.keep['k' + i] ? 1 : 0;
 const cap = r => r === 'chart' ? Infinity : Math.round(100 * Math.pow(2, S.b.store|0) * (K(4) ? 1.5 : 1));
 const baseMult = () => (1 + .15 * S.marks) * (K(7) ? 2 : 1);
 const groupMult = g => g === 'tide' ? (1 + .25 * (S.up.tide|0)) * (K(1) ? 1.25 : 1) : g === 'tools' ? (1 + .25 * (S.up.tools|0)) * (K(5) ? 1.25 : 1) : 1;
-const beam = () => (2 + 2 * (S.up.wick|0) + (S.jobs.keeper|0) * crew(S.jobs.keeper) * (S.hungry ? .5 : 1)) * (1 + .5 * S.facets) * baseMult() * (K(3) ? 1.5 : 1);
+const beam = () => (2 + 2 * (S.up.wick|0) + (S.jobs.keeper|0) * crew(S.jobs.keeper) * (S.fed ? 1.25 : 1)) * (1 + .5 * S.facets) * baseMult() * (K(3) ? 1.5 : 1);
 const CREW = [10, 25, 50, 100, 200, 400, 800, 1600];
 const crew = n => { let m = 1; for (const t of CREW) if ((n|0) >= t) m *= 2; return m; };
 const crewNext = n => { for (const t of CREW) if ((n|0) < t) return t; return 0; };
@@ -268,11 +268,12 @@ function step(dt){
   const add = (r, v) => { rate[r] = (rate[r] || 0) + v; };
   if (S.b.weir && S.folk){
     const er = S.folk * .08 * (1 - .15 * (S.b.smoke|0)), e = er * dt; add('fish', -er);
-    if (S.res.fish >= e){ S.res.fish -= e; S.hungry = false; } else { S.res.fish = 0; S.hungry = true; }
-  } else S.hungry = false;
+    if (S.res.fish >= e && e > 0){ S.res.fish -= e; S.fed = true; } else S.fed = false;
+  } else S.fed = false;
+  S.hungry = false;
   for (const j of JOBS){
     const n = S.jobs[j.id]|0; if (!n) continue;
-    let m = n * crew(n) * base * (S.hungry ? .5 : 1) * groupMult(j.g);
+    let m = n * crew(n) * base * (S.fed ? 1.25 : 1) * groupMult(j.g);
     if (j.tide && (j.tide === 'low') === low) m *= 1.5;
     let f = 1;
     if (j.in) for (const r in j.in) f = Math.min(f, S.res[r] / (j.in[r] * m * dt));
@@ -451,7 +452,7 @@ function render(){
   for (const t in V.tabs){ show(V.tabs[t], open[t]); cls(V.tabs[t], 'on', S.tab === t); show($('t-' + t), S.tab === t); }
   if (S.tab === 'shore'){ show($('a-kelp'), S.tot >= 5); show($('a-fish'), S.b.weir); }
   else if (S.tab === 'folk'){
-    const id = idle(); set($('folkline'), 'Folk ' + S.folk + ' of ' + housing() + ' · ' + id + ' idle'); show($('hungry'), S.hungry);
+    const id = idle(); set($('folkline'), 'Folk ' + S.folk + ' of ' + housing() + ' · ' + id + ' idle'); show($('hungry'), S.b.weir); set($('hungry'), S.fed ? '· well fed, +25% work' : '· no fish to spare, so no well-fed bonus'); $('hungry').style.color = S.fed ? 'var(--teal)' : 'var(--dim)';
     for (const j of JOBS){ const v = V.jobs[j.id], n = S.jobs[j.id]|0; show(v.row, S.b[j.need]); set(v.cnt, String(n)); set(v.bonus, n > 0 ? (n >= 10 ? 'Practised crew ×' + crew(n) + ' · ' : '') + (crewNext(n) ? 'output doubles at ' + crewNext(n) : '') : ''); able(v.minus, n > 0); able(v.plus, id > 0); }
   }
   else if (S.tab === 'works'){
