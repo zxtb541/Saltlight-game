@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Saltlight</title>
+<meta name="claude:search" content="Saltlight is an original idle and incremental game for phones. You wash up beneath a dead lighthouse, comb the shore for driftwood, take in castaways, assign them jobs, build workshops and relight the lamp to guide ships home. Dark sea-blue interface with amber accents, bottom tabs and large tap targets. Later you stand watch through named storms to earn permanent keepsakes and rebuild the Great Lens, ending in a short beam-steering finale that brings a fleet through the reef. A clicker or resource-management game that keeps working while you are away.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b1418">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Saltlight">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+/* Plan: one dark sea palette, amber for the lamp. Logic ticks 4x/s; DOM text is only written when it changes. */
+:root{--bg:#0b1418;--panel:#12222a;--line:#1e3640;--text:#d7e3e0;--dim:#7f9a99;--amber:#f2b25c;--teal:#4fb3a5;--bad:#e07a6a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:48px;text-align:left;cursor:pointer}
+button:disabled{opacity:.45}
+button:not(:disabled):active{background:#18303a}
+h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:normal;margin:0}
+.dim{color:var(--dim)} .small{font-size:13px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 8px calc(14px + env(safe-area-inset-left));border-bottom:1px solid var(--line);flex:none}
+.top{display:flex;align-items:baseline;gap:10px}
+.top h1{font-size:22px;color:var(--amber);letter-spacing:.5px}
+.top #tide{margin-left:auto;font-size:13px;color:var(--teal)}
+#res{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 10px;margin-top:8px;font-size:13px}
+.chip{display:flex;justify-content:space-between;gap:6px;white-space:nowrap;overflow:hidden}
+.chip b{font-weight:600;font-variant-numeric:tabular-nums}
+.chip i{font-style:normal;color:var(--dim);font-size:11px;margin-left:3px}
+.chip.full b{color:var(--amber)}
+</style>
+<header>
+  <div class="top"><h1>Saltlight</h1><span class="dim small" id="marks"></span><span id="tide"></span></div>
+  <div id="res"></div>
+</header>
+
+<style>
+main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px calc(14px + env(safe-area-inset-right)) 20px calc(14px + env(safe-area-inset-left))}
+.tab{display:flex;flex-direction:column;gap:10px}
+.act{position:relative;overflow:hidden;font-size:17px;text-align:center;padding:16px}
+.act::after{content:"";position:absolute;inset:0;background:var(--teal);opacity:.22;transform:scaleX(0);transform-origin:left}
+.act.cd::after{animation:cd var(--cd,.7s) linear}
+@keyframes cd{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+#log{margin-top:6px;border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+#log p{margin:0;color:var(--dim)} #log p:first-child{color:var(--text)}
+</style>
+<main>
+<section class="tab" id="t-shore">
+  <button class="card" id="b-install" hidden style="text-align:center;border-color:var(--amber)">Add Saltlight to your Home Screen</button>
+  <div class="small dim" id="installhint" hidden></div>
+  <button class="act" id="a-wood">Comb the shore</button>
+  <button class="act" id="a-kelp" hidden>Cut kelp</button>
+  <button class="act" id="a-fish" hidden>Net the shallows</button>
+  <div id="log"></div>
+</section>
+
+<style>
+.row{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.row .info{flex:1;min-width:0}
+.row .cnt{width:28px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+.row button{min-width:48px;text-align:center;font-size:20px;padding:6px;background:var(--bg)}
+.card{display:block;width:100%}
+.card .t{display:flex;justify-content:space-between;gap:8px}
+.card .c{font-size:13px;color:var(--amber);margin-top:2px}
+.hungry{color:var(--bad)}
+</style>
+<section class="tab" id="t-folk" hidden>
+  <div><span id="folkline"></span> <span class="hungry small" id="hungry" hidden>· hungry, working at half pace</span></div>
+  <div class="tab" id="jobs"></div>
+</section>
+
+<section class="tab" id="t-works" hidden>
+  <div class="tab" id="blds"></div>
+</section>
+
+<style>
+#tower{position:relative;height:150px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:linear-gradient(#0a1216,#10242c)}
+#tower .body{position:absolute;left:50%;bottom:0;width:26px;height:95px;margin-left:-13px;background:#2a424b;clip-path:polygon(22% 0,78% 0,100% 100%,0 100%)}
+#tower .lamp{position:absolute;left:50%;bottom:95px;width:20px;height:14px;margin-left:-10px;background:#3a555e;border-radius:3px 3px 0 0}
+#tower.lit .lamp{background:var(--amber);box-shadow:0 0 18px var(--amber)}
+#tower .beam{position:absolute;left:50%;bottom:98px;width:320px;height:8px;margin-left:0;background:linear-gradient(90deg,rgba(242,178,92,.75),rgba(242,178,92,0));transform-origin:left center;opacity:0;will-change:transform}
+#tower.lit .beam{opacity:1;animation:sweep 7s ease-in-out infinite alternate}
+#tower.lit .beam.b2{animation-name:sweep2}
+@keyframes sweep{from{transform:rotate(-16deg)}to{transform:rotate(14deg)}}
+@keyframes sweep2{from{transform:rotate(196deg)}to{transform:rotate(166deg)}}
+#facets{display:flex;gap:8px;justify-content:center;margin:2px 0}
+#facets span{width:18px;height:18px;transform:rotate(45deg);border:1px solid var(--dim)}
+#facets span.on{background:var(--amber);border-color:var(--amber)}
+</style>
+<section class="tab" id="t-light" hidden>
+  <div id="tower"><div class="beam"></div><div class="beam b2"></div><div class="lamp"></div><div class="body"></div></div>
+  <div class="small dim" id="lightline"></div>
+  <button class="card" id="b-lit"></button>
+  <div class="tab" id="ups"></div>
+  <h2 style="font-size:18px;margin-top:6px">The Great Lens</h2>
+  <div id="facets"></div>
+  <div class="tab" id="lens"></div>
+  <div class="small dim" id="lensreq"></div>
+  <button class="card" id="b-fleet" hidden style="text-align:center;border-color:var(--amber)">The lens is whole. Call the fleet home.</button>
+  <button class="card dim small" id="b-reset" style="margin-top:18px;text-align:center">Wipe save and start over</button>
+</section>
+<style>
+.bar{height:12px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--teal);transform-origin:left;transition:transform .25s linear}
+#stormname{font-size:20px;color:var(--amber)}
+.keep{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.keep.no{opacity:.5}
+</style>
+<section class="tab" id="t-watch" hidden>
+  <h2 id="stormname"></h2>
+  <div class="small dim" id="stormtext"></div>
+  <div class="bar"><i id="furybar"></i></div>
+  <div class="small" id="stormline"></div>
+  <button class="card" id="b-watch" style="text-align:center"></button>
+  <button class="act" id="a-bell" hidden>Ring the fog bell</button>
+  <h2 style="font-size:18px;margin-top:6px">Keepsakes</h2>
+  <div class="small dim">Each storm leaves one behind. They stay with you forever, even when you sail on.</div>
+  <div class="tab" id="keeps"></div>
+</section>
+</main>
+
+<style>
+nav{flex:none;display:flex;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);background:var(--bg)}
+nav button{flex:1;font-size:14px;padding:6px 2px;border:0;border-radius:0;background:none;text-align:center;color:var(--dim);min-height:52px}
+nav button.on{color:var(--amber)}
+#end{position:fixed;inset:0;background:rgba(5,10,12,.92);display:flex;align-items:center;justify-content:center;padding:24px;z-index:5}
+#end div{max-width:420px;display:flex;flex-direction:column;gap:14px}
+#end h2{color:var(--amber);font-size:26px}
+</style>
+<nav id="nav">
+  <button data-t="shore" class="on">Shore</button>
+  <button data-t="folk" hidden>Folk</button>
+  <button data-t="works" hidden>Works</button>
+  <button data-t="light" hidden>Light</button>
+  <button data-t="watch" hidden>Watch</button>
+</nav>
+
+<style>
+#fin{position:fixed;inset:0;z-index:4;background:var(--bg);display:flex;flex-direction:column;gap:10px;padding:calc(12px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left))}
+#fin h2{color:var(--amber);font-size:22px}
+#sea{flex:1;display:flex;position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;touch-action:none;min-height:200px}
+#sea::after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;background:repeating-linear-gradient(90deg,#2a424b 0 10px,transparent 10px 16px)}
+.lane{flex:1;position:relative;border-right:1px solid var(--line)} .lane:last-child{border:0}
+.lane.lit{background:linear-gradient(0deg,rgba(242,178,92,.38),rgba(242,178,92,.04))}
+.ship{position:absolute;left:50%;top:0;width:22px;height:26px;margin-left:-11px;border-radius:50% 50% 5px 5px;background:var(--dim);will-change:transform}
+.ship.ok{background:var(--amber);box-shadow:0 0 10px var(--amber)}
+</style>
+<div id="fin" hidden>
+  <h2>The Crossing</h2>
+  <div class="small" id="fin-s"></div>
+  <div id="sea"><div class="lane"></div><div class="lane"></div><div class="lane"></div><div class="lane"></div><div class="lane"></div></div>
+  <div class="small dim" id="fin-msg"></div>
+  <button id="fin-go" style="text-align:center">Raise the signal</button>
+  <button id="fin-x" class="dim small" style="text-align:center">Back to the island</button>
+</div>
+<div id="end" hidden><div>
+  <h2>The light carries</h2>
+  <p>The last hull slides past the reef into still water. Behind the fleet, far out past the charted shoals, another light answers yours.</p>
+  <p class="dim small">You can keep tending this island, or sail for the answering light and begin again with a keeper's mark (+15% to all work, kept forever).</p>
+  <button id="e-stay" style="text-align:center">Keep the light here</button>
+  <button id="e-sail" style="text-align:center">Sail for the far light</button>
+</div></div>
+
+<script>
+'use strict';
+/* ---------- data ---------- */
+const KEY = 'saltlight1';
+const RES = {wood:'Driftwood', kelp:'Kelp', fish:'Fish', salt:'Salt', rope:'Rope', oil:'Lamp oil', plank:'Planks', glass:'Glass', brass:'Brass', chart:'Charts'};
+const JOBS = [
+  {id:'comber',  n:'Comber',      need:'shelter',  out:{wood:.5},  tide:'low',  g:'tide'},
+  {id:'kelper',  n:'Kelp cutter', need:'shelter',  out:{kelp:.4},  tide:'low',  g:'tide'},
+  {id:'fisher',  n:'Fisher',      need:'weir',     out:{fish:.5},  tide:'high', g:'tide'},
+  {id:'salter',  n:'Salt boiler', need:'pans',     in:{kelp:.3},          out:{salt:.15}, g:'tools'},
+  {id:'roper',   n:'Rope maker',  need:'ropewalk', in:{kelp:.3},          out:{rope:.12}, g:'tools'},
+  {id:'presser', n:'Oil presser', need:'press',    in:{fish:.4},          out:{oil:.15},  g:'tools'},
+  {id:'sawyer',  n:'Sawyer',      need:'sawpit',   in:{wood:.5},          out:{plank:.2}, g:'tools'},
+  {id:'blower',  n:'Glassblower', need:'kiln',     in:{salt:.2, wood:.3}, out:{glass:.08}, g:'tools'},
+  {id:'keeper',  n:'Wickie',      need:'lamp',     out:{}, g:'none', txt:'+1 beam strength while the lamp is lit'},
+  {id:'salvor',  n:'Wreck diver', need:'boat',     in:{rope:.1},          out:{brass:.04}, g:'tools'}
+];
+const BLD = [
+  {id:'shelter',  n:'Lean-to',      d:'A roof of wreck timber. Someone may see the smoke.', c:{wood:10}, max:1, req:s=>s.tot>=8},
+  {id:'hut',      n:'Hut',          d:'Room for two more folk.',                c:{wood:30, kelp:10}, k:1.45, req:s=>s.b.shelter},
+  {id:'weir',     n:'Fishing weir', d:'Folk can fish. From now on, folk eat.',  c:{wood:60, kelp:30}, max:1, req:s=>s.b.shelter},
+  {id:'store',    n:'Storehouse',   d:'Half again as much room in every store.', c:{wood:60}, k:1.4, req:s=>s.b.shelter},
+  {id:'pans',     n:'Salt pans',    d:'Folk can boil kelp ash into salt.',      c:{wood:120, kelp:60}, max:1, req:s=>s.b.weir},
+  {id:'ropewalk', n:'Ropewalk',     d:'Folk can twist kelp into rope.',         c:{wood:150, kelp:100}, max:1, req:s=>s.b.weir},
+  {id:'press',    n:'Oil press',    d:'Folk can press fish for lamp oil.',      c:{wood:200, salt:40}, max:1, req:s=>s.b.pans},
+  {id:'sawpit',   n:'Sawpit',       d:'Folk can saw driftwood into planks.',    c:{wood:300, rope:30}, max:1, req:s=>s.b.ropewalk},
+  {id:'kiln',     n:'Glass kiln',   d:'Folk can blow glass from salt and fire.',c:{plank:80, salt:80}, max:1, req:s=>s.b.sawpit},
+  {id:'smoke',    n:'Smokehouse',   d:'Folk eat 15% less fish.',                c:{wood:120, salt:60}, k:2, max:4, req:s=>s.b.pans},
+  {id:'cottage',  n:'Cottage',      d:'Room for four more folk.',               c:{plank:60, glass:20}, k:1.5, req:s=>s.b.kiln},
+  {id:'boat',     n:'Boathouse',    d:'Folk can dive the wrecks for brass.',    c:{plank:150, rope:100, chart:15}, max:1, req:s=>s.b.lamp},
+  {id:'bell',     n:'Bell frame',   d:'Your fog bell strikes harder in a storm.', c:{brass:30, plank:80}, k:1.8, req:s=>s.b.boat},
+  {id:'lamp',     n:'Mend the lamp',d:'Clear the gallery, rig the hoist, fill the well.', c:{oil:60, rope:50, plank:80}, max:1, req:s=>s.b.press && s.b.sawpit}
+];
+const UPS = [
+  {id:'wick',  n:'Trim the wick', d:'Ships find you 25% more often.',             c:{glass:10, oil:20}, k:1.6},
+  {id:'tide',  n:'Tide tables',   d:'+25% for combers, kelp cutters and fishers.', c:{chart:5}, k:1.7},
+  {id:'tools', n:'Better tools',  d:'+25% for every workshop job.',               c:{chart:8}, k:1.7}
+];
+const F = [1200, 8000, 50000, 250000, 1.2e6, 1e7, 6e7];
+const FACETS = 5;
+const STORMS = [
+  {n:'The Herring Squall',     f:F[0], t:'A short, mean blow out of the north. A good first test of the lamp.', k:'Storm glass',      e:'+25% for combers, kelp cutters, fishers and your own hands.'},
+  {n:'Candle-End Gale',        f:F[1], t:'It comes at the hour the old keepers used to run short of wick.',     k:'Brass whistle',    e:'Castaways find the island twice as fast.'},
+  {n:'The Nine-Day Blow',      f:F[2], t:'Nobody alive has seen it last fewer than nine.',                      k:'Bottled lightning',e:'+50% beam strength.'},
+  {n:"Widow's Weather",        f:F[3], t:'Flat calm, then all of it at once.',                                  k:'Cork float',       e:'+50% room in every store.'},
+  {n:'The Grey Fortnight',     f:F[4], t:'Fog so thick the beam looks like a rod you could lean on.',           k:'Splicing fid',     e:'+25% for every workshop job.'},
+  {n:'Hundred-Year Swell',     f:F[5], t:'The reef itself shows its back between the waves.',                   k:'Sealskin log',     e:'Ships leave twice the charts. The island works up to 16 hours without you.'},
+  {n:'The Night With No Shore',f:F[6], t:'There is no horizon. There is only your light and what it touches.',  k:'Far-light ember',  e:'All work is doubled.'}
+];
+const ARRIVE = ['A castaway wades in at dusk and stays.', 'A raft grounds on the bar. One more pair of hands.', 'Someone follows the smoke across the flats.', 'A stranger is asleep by the fire come morning.'];
+
+/* ---------- state ---------- */
+function fresh(marks, keep){
+  const s = {res:{}, seen:{}, b:{}, jobs:{}, up:{}, tot:0, folk:0, lit:false, facets:0, storm:0, fight:false, fury:0, keep:keep||{}, marks:marks||0, won:false, hungry:false, t:0, shipT:0, folkT:0, ships:0, last:Date.now(), log:['You come to on cold shingle. Above you, a lighthouse with no light.'], tab:'shore'};
+  for (const r in RES) s.res[r] = 0;
+  return s;
+}
+let S = fresh(0), rate = {}, quiet = false, dirty = true;
+function load(){
+  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.res) { const f = fresh(0); S = Object.assign(f, o); S.res = Object.assign(fresh(0).res, o.res); S.keep = o.keep || {}; } } catch(e){}
+}
+function save(){ S.last = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+
+/* ---------- rules ---------- */
+const K = i => S.keep['k' + i] ? 1 : 0;
+const cap = r => r === 'chart' ? Infinity : Math.round(100 * Math.pow(1.5, S.b.store|0) * (K(4) ? 1.5 : 1));
+const baseMult = () => (1 + .15 * S.marks) * (K(7) ? 2 : 1);
+const groupMult = g => g === 'tide' ? (1 + .25 * (S.up.tide|0)) * (K(1) ? 1.25 : 1) : g === 'tools' ? (1 + .25 * (S.up.tools|0)) * (K(5) ? 1.25 : 1) : 1;
+const beam = () => (2 + 2 * (S.up.wick|0) + (S.jobs.keeper|0) * (S.hungry ? .5 : 1)) * (1 + .5 * S.facets) * baseMult() * (K(3) ? 1.5 : 1);
+const housing = () => 2 * (S.b.shelter|0) + 2 * (S.b.hut|0) + 4 * (S.b.cottage|0);
+const idle = () => { let n = S.folk; for (const j of JOBS) n -= S.jobs[j.id]|0; return n; };
+const isLow = () => (S.t % 120) < 60;
+function gain(r, x){ S.res[r] = Math.min(cap(r), S.res[r] + x); S.seen[r] = 1; }
+function costOf(item, n){ const o = {}, m = Math.pow(item.k || 1, n|0); for (const r in item.c) o[r] = Math.ceil(item.c[r] * m); return o; }
+function afford(c){ for (const r in c) if (S.res[r] < c[r]) return false; return true; }
+function pay(c){ for (const r in c) S.res[r] -= c[r]; }
+function log(m){ if (quiet) return; S.log.unshift(m); if (S.log.length > 25) S.log.length = 25; drawLog(); }
+function ship(){
+  S.ships++; gain('chart', (1 + Math.floor((S.up.wick|0) / 2)) * (K(6) ? 2 : 1));
+  const r = ['plank','rope','salt'][Math.floor(Math.random()*3)], n = 5 + Math.floor(Math.random()*10);
+  gain(r, n); log('A ship clears the reef by your light. She leaves a chart and ' + n + ' ' + RES[r].toLowerCase() + '.');
+}
+function step(dt){
+  S.t += dt; rate = {};
+  const low = isLow(), base = baseMult();
+  const add = (r, v) => { rate[r] = (rate[r] || 0) + v; };
+  if (S.b.weir && S.folk){
+    const er = S.folk * .08 * (1 - .15 * (S.b.smoke|0)), e = er * dt; add('fish', -er);
+    if (S.res.fish >= e){ S.res.fish -= e; S.hungry = false; } else { S.res.fish = 0; S.hungry = true; }
+  } else S.hungry = false;
+  for (const j of JOBS){
+    const n = S.jobs[j.id]|0; if (!n) continue;
+    let m = n * base * (S.hungry ? .5 : 1) * groupMult(j.g);
+    if (j.tide && (j.tide === 'low') === low) m *= 1.5;
+    let f = 1;
+    if (j.in) for (const r in j.in) f = Math.min(f, S.res[r] / (j.in[r] * m * dt));
+    for (const r in j.out) if (S.res[r] >= cap(r)) f = 0;
+    if (f <= 0) continue;
+    if (j.in) for (const r in j.in){ S.res[r] = Math.max(0, S.res[r] - j.in[r] * m * dt * f); add(r, -j.in[r] * m * f); }
+    for (const r in j.out){ gain(r, j.out[r] * m * dt * f); add(r, j.out[r] * m * f); }
+  }
+  if (S.lit){
+    const br = S.fight ? .75 : .25, o = br * dt;
+    if (S.res.oil >= o){
+      S.res.oil -= o; add('oil', -br); S.shipT += dt;
+      if (S.fight){ S.fury -= beam() * dt; if (S.fury <= 0) winStorm(); }
+      const iv = 45 / (1 + .25 * (S.up.wick|0));
+      while (S.shipT >= iv){ S.shipT -= iv; ship(); }
+    } else { S.lit = false; dirty = true; log('The lamp gutters out. The oil well is dry.'); if (S.fight) loseStorm(); }
+  }
+  if (S.folk < housing()){
+    S.folkT += dt * (S.lit ? 2 : 1);
+    while (S.folkT >= 20 && S.folk < housing()){ S.folkT -= 20; S.folk++; log(ARRIVE[Math.floor(Math.random()*ARRIVE.length)]); }
+  } else S.folkT = 0;
+}
+function winStorm(){
+  const st = STORMS[S.storm], id = 'k' + (S.storm + 1); S.fight = false; S.storm++; dirty = true;
+  const q = quiet; quiet = false;
+  if (!S.keep[id]){ S.keep[id] = 1; log(st.n + ' blows itself out against your light. In the wrack next morning: ' + st.k.toLowerCase() + '.'); }
+  else log(st.n + ' blows itself out against your light.');
+  quiet = q;
+}
+function loseStorm(){
+  S.fight = false; dirty = true; S.res.wood *= .8; S.res.plank *= .8;
+  const q = quiet; quiet = false; log('With the lamp dark the storm walks straight over the island. A fifth of your timber is gone.'); quiet = q;
+}
+/* Real time -> game time. Long gaps (tab hidden, app closed) are simulated in coarse steps, capped at 8h. */
+function advance(){
+  const now = Date.now(); let el = (now - S.last) / 1000; S.last = now;
+  if (el <= 0) return;
+  if (el < 2){ step(el); return; }
+  el = Math.min(el, (K(6) ? 16 : 8) * 3600);
+  const before = S.ships, n = Math.ceil(el / 20);
+  quiet = true; for (let i = 0; i < n; i++) step(el / n); quiet = false;
+  if (el > 60) log('You were away ' + (el >= 3600 ? (el/3600).toFixed(1) + ' hours' : Math.round(el/60) + ' minutes') + '. The island kept working' + (S.ships > before ? ', and ' + (S.ships - before) + ' ships came home.' : '.'));
+  dirty = true;
+}
+
+/* ---------- view (text is written only when it changes) ---------- */
+const $ = id => document.getElementById(id);
+function h(tag, cls, txt){ const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function set(e, t){ if (e._t !== t){ e._t = t; e.textContent = t; } }
+function show(e, on){ on = !!on; if (e._s !== on){ e._s = on; e.hidden = !on; } }
+function cls(e, c, on){ on = !!on; const k = '_c' + c; if (e[k] !== on){ e[k] = on; e.classList.toggle(c, on); } }
+function able(e, on){ on = !!on; if (e._a !== on){ e._a = on; e.disabled = !on; } }
+const fmt = n => n < 1000 ? String(Math.floor(n + 1e-6)) : n < 1e6 ? (n / 1000).toFixed(1) + 'k' : (n / 1e6).toFixed(2) + 'M';
+const fr = v => Math.abs(v) < .005 ? '' : (v > 0 ? '+' : '') + (Math.abs(v) < 10 ? v.toFixed(2) : v.toFixed(0)) + '/s';
+const costText = c => Object.keys(c).map(r => fmt(c[r]) + ' ' + RES[r].toLowerCase()).join(' · ');
+
+const V = {res:{}, jobs:{}, bld:{}, ups:{}, tabs:{}, facets:[], keeps:[]};
+function build(){
+  for (const r in RES){ const c = h('div','chip'), n = h('span','dim',RES[r]), w = h('span'), b = h('b'), i = h('i'); w.append(b, i); c.append(n, w); c.hidden = true; $('res').append(c); V.res[r] = {c, b, i}; }
+  for (const j of JOBS){
+    const row = h('div','row'), info = h('div','info'), minus = h('button','','−'), cnt = h('span','cnt','0'), plus = h('button','','+');
+    const io = j.txt || (j.in ? Object.keys(j.in).map(r => '−' + j.in[r] + ' ' + RES[r].toLowerCase()).join(', ') + ' → ' : '') + Object.keys(j.out).map(r => '+' + j.out[r] + ' ' + RES[r].toLowerCase()).join(', ') + (j.tide ? ' · best at ' + j.tide + ' tide' : '');
+    info.append(h('div','',j.n), h('div','small dim',io)); row.append(info, minus, cnt, plus); row.hidden = true; $('jobs').append(row);
+    hold(minus, () => { if ((S.jobs[j.id]|0) > 0){ S.jobs[j.id]--; render(); } });
+    hold(plus, () => { if (idle() > 0){ S.jobs[j.id] = (S.jobs[j.id]|0) + 1; render(); } });
+    V.jobs[j.id] = {row, minus, cnt, plus};
+  }
+  const card = (item, host, onbuy) => { const b = h('button','card'), t = h('div','t'), n = h('span','',item.n), q = h('span','dim small'); t.append(n, q); const c = h('div','c'); b.append(t, h('div','small dim',item.d), c); b.hidden = true; host.append(b); b.onclick = onbuy; return {b, q, c}; };
+  for (const x of BLD) V.bld[x.id] = card(x, $('blds'), () => buy(x, S.b));
+  for (const x of UPS) V.ups[x.id] = card(x, $('ups'), () => buy(x, S.up));
+  V.lens = card({n:'Cut a facet', d:'Grind and seat one facet of the Great Lens.'}, $('lens'), cutFacet);
+  for (let i = 0; i < FACETS; i++){ const s = h('span'); $('facets').append(s); V.facets.push(s); }
+  for (const b of $('nav').children){ V.tabs[b.dataset.t] = b; b.onclick = () => { S.tab = b.dataset.t; render(); }; }
+  bindAct('a-wood', 'wood', .7); bindAct('a-kelp', 'kelp', .9); bindAct('a-fish', 'fish', 1.1);
+  for (let i = 0; i < STORMS.length; i++){ const d = h('div','keep'), a = h('div'), b = h('div','small dim'); d.append(a, b); $('keeps').append(d); V.keeps.push({d, a, b}); }
+  $('b-watch').onclick = () => {
+    if (S.fight){ S.fight = false; log('You stand down. The storm will be back at full strength.'); }
+    else if (S.lit && S.storm < STORMS.length){ S.fight = true; S.fury = STORMS[S.storm].f; log('You stand watch. ' + STORMS[S.storm].n + ' comes in over the bar.'); }
+    dirty = true; render();
+  };
+  { const b = $('a-bell'); b.style.setProperty('--cd', '.5s'); b.onclick = () => {
+    const now = performance.now(); if (!S.fight || now < (cdUntil.bell || 0)) return; cdUntil.bell = now + 500;
+    S.fury -= Math.max(5, beam() * 3) * (1 + (S.b.bell|0)); b.classList.remove('cd'); void b.offsetWidth; b.classList.add('cd');
+    if (S.fury <= 0) winStorm(); render(); }; }
+  $('b-lit').onclick = () => { if (S.fight) return; if (S.lit) S.lit = false; else if (S.res.oil >= 1){ S.lit = true; log('The lamp catches. The beam swings out over the water.'); } dirty = true; render(); };
+  let armed = 0;
+  $('b-reset').onclick = () => { if (Date.now() - armed < 4000){ S = fresh(0); save(); location.reload(); } else { armed = Date.now(); $('b-reset').textContent = 'Tap again to wipe everything'; setTimeout(() => { $('b-reset').textContent = 'Wipe save and start over'; }, 4000); } };
+  $('b-fleet').onclick = finOpen; $('fin-go').onclick = finStart; $('fin-x').onclick = () => { fin = null; $('fin').hidden = true; };
+  { const L = $('sea').children; for (let i = 0; i < L.length; i++) L[i].addEventListener('pointerdown', () => aim(i)); }
+  $('e-stay').onclick = () => { $('end').hidden = true; };
+  $('e-sail').onclick = () => { S = fresh(S.marks + 1, S.keep); S.log.unshift('You beach the boat under another dark tower. You know this work now.'); save(); $('end').hidden = true; dirty = true; drawLog(); render(); };
+}
+/* tap = one step; press and hold = repeat, so moving 50 folk is not 50 taps */
+function hold(b, fn){
+  let t1 = 0, t2 = 0; const stop = () => { clearTimeout(t1); clearInterval(t2); };
+  b.onclick = fn;
+  b.addEventListener('pointerdown', () => { stop(); t1 = setTimeout(() => { t2 = setInterval(fn, 55); }, 350); });
+  for (const ev of ['pointerup','pointerleave','pointercancel']) b.addEventListener(ev, stop);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+}
+const cdUntil = {};
+const HAND = {wood:JOBS[0], kelp:JOBS[1], fish:JOBS[2]};
+function bindAct(id, r, cd){
+  const b = $(id); b.style.setProperty('--cd', cd + 's');
+  b.onclick = () => {
+    const now = performance.now(); if (now < (cdUntil[id] || 0)) return; cdUntil[id] = now + cd * 1000;
+    const tideOk = r === 'fish' ? !isLow() : isLow();
+    const jb = HAND[r]; gain(r, (tideOk ? 2 : 1) * baseMult() * (K(1) ? 1.25 : 1) * (1 + 1.5 * (S.jobs[jb.id]|0) * jb.out[r] * (1 + .25 * (S.up.tide|0)))); if (r === 'wood') S.tot++;
+    b.classList.remove('cd'); void b.offsetWidth; b.classList.add('cd');
+    if (r === 'wood' && S.tot === 5) log('Kelp lies thick on the rocks. It burns, it binds, it can be eaten at a push.');
+    if (r === 'wood' && S.tot === 8) log('Enough timber for a roof, nearly.');
+    render();
+  };
+}
+function buy(item, bag){
+  const n = bag[item.id]|0; if (item.max && n >= item.max) return;
+  const c = costOf(item, n); if (!afford(c)) return;
+  pay(c); bag[item.id] = n + 1; dirty = true;
+  if (item.id === 'shelter') log('The lean-to stands. You keep a fire going through the night.');
+  if (item.id === 'weir') log('Stakes and wattle across the channel. The tide will fill it.');
+  if (item.id === 'lamp') log('The lamp room is ready. It only wants oil and a flame.');
+  if (item.id === 'boat') log('The boat is tarred and tight. There is brass in the wrecks for anyone who can hold their breath.');
+  save(); render();
+}
+function facetCost(){ const m = Math.pow(2.5, S.facets); return {glass:Math.round(60*m), chart:Math.round(20*m), brass:Math.round(25*m)}; }
+const facetOpen = () => S.storm > S.facets;
+function cutFacet(){
+  if (S.facets >= FACETS || !facetOpen()) return; const c = facetCost(); if (!afford(c)) return;
+  pay(c); S.facets++; dirty = true; log('Facet ' + S.facets + ' of ' + FACETS + ' is seated. The beam reaches further.');
+  if (S.facets >= FACETS && !S.won) log('The lens is whole. Out past the reef, a fleet has been waiting years for a light like this.');
+  save(); render();
+}
+/* ---------- finale: the only part that runs per-frame, and only while it is open ---------- */
+const FIN = {n:18, need:13}; let fin = null;
+function finOpen(){ $('fin').hidden = false; fin = null; for (const l of $('sea').children){ l.textContent = ''; l.classList.remove('lit'); }
+  set($('fin-s'), FIN.n + ' ships are standing off the reef. Bring at least ' + FIN.need + ' through.');
+  set($('fin-msg'), 'Tap a lane to swing the beam there. Hold each ship in the light until she glows. A dark ship finds the reef.'); set($('fin-go'), 'Raise the signal'); $('fin-go').hidden = false; }
+function aim(i){ if (fin) fin.lane = i; const L = $('sea').children; for (let k = 0; k < L.length; k++) L[k].classList.toggle('lit', k === i); }
+function finStart(){ for (const l of $('sea').children) l.textContent = '';
+  fin = {t:0, spawned:0, next:.6, saved:0, lost:0, lane:2, ships:[], last:performance.now(), h:$('sea').clientHeight || 400};
+  $('fin-go').hidden = true; aim(2); requestAnimationFrame(finFrame); }
+function finFrame(now){
+  if (!fin) return; const dt = Math.min(.05, Math.max(0, (now - fin.last) / 1000)); fin.last = now; fin.t += dt;
+  if (fin.spawned < FIN.n && fin.t >= fin.next){ const p = fin.spawned / FIN.n, lane = Math.floor(Math.random() * 5), e = h('div','ship'); $('sea').children[lane].append(e);
+    fin.ships.push({e, lane, y:0, lit:0, ok:false, v:1 / (7.5 - 3 * p)}); fin.spawned++; fin.next = fin.t + 2.6 - 1.3 * p; }
+  for (let i = fin.ships.length - 1; i >= 0; i--){ const s = fin.ships[i]; s.y += s.v * dt;
+    if (!s.ok && s.lane === fin.lane){ s.lit += dt; if (s.lit >= .9){ s.ok = true; s.e.classList.add('ok'); } }
+    if (s.y >= 1){ s.ok ? fin.saved++ : fin.lost++; s.e.remove(); fin.ships.splice(i, 1); } else s.e.style.transform = 'translateY(' + (s.y * (fin.h - 34)).toFixed(1) + 'px)'; }
+  set($('fin-s'), 'Home ' + fin.saved + ' · lost ' + fin.lost + ' · still out ' + (FIN.n - fin.saved - fin.lost));
+  if (fin.saved + fin.lost >= FIN.n){ finEnd(); return; }
+  requestAnimationFrame(finFrame);
+}
+function finEnd(){ const got = fin.saved; fin = null;
+  if (got >= FIN.need){ S.won = true; log('The fleet is home. ' + got + ' of ' + FIN.n + ' hulls lie safe inside the reef.'); save(); $('fin').hidden = true; $('end').hidden = false; dirty = true; render(); }
+  else { set($('fin-msg'), got + ' of ' + FIN.n + ' came through, and the fleet needs ' + FIN.need + '. The rest stand off and wait for your signal.'); set($('fin-go'), 'Try again'); $('fin-go').hidden = false; } }
+function drawLog(){ const L = $('log'); L.textContent = ''; for (let i = 0; i < S.log.length && i < 12; i++) L.append(h('p','',S.log[i])); }
+
+function render(){
+  // header
+  for (const r in RES){ const v = V.res[r]; show(v.c, S.seen[r]); if (!S.seen[r]) continue; const c = cap(r); set(v.b, c === Infinity ? fmt(S.res[r]) : fmt(S.res[r]) + '/' + fmt(c)); set(v.i, fr(rate[r] || 0)); cls(v.c, 'full', S.res[r] >= c); }
+  const left = 60 - (S.t % 60); set($('tide'), (isLow() ? 'Low tide' : 'High tide') + ' · turns in ' + Math.ceil(left) + 's');
+  set($('marks'), S.marks ? 'Keeper ×' + S.marks : '');
+  // tabs
+  const open = {shore:true, works:S.tot >= 8 || S.b.shelter, folk:S.b.shelter, light:S.b.lamp, watch:S.b.lamp};
+  if (!open[S.tab]) S.tab = 'shore';
+  for (const t in V.tabs){ show(V.tabs[t], open[t]); cls(V.tabs[t], 'on', S.tab === t); show($('t-' + t), S.tab === t); }
+  if (S.tab === 'shore'){ show($('a-kelp'), S.tot >= 5); show($('a-fish'), S.b.weir); }
+  else if (S.tab === 'folk'){
+    const id = idle(); set($('folkline'), 'Folk ' + S.folk + ' of ' + housing() + ' · ' + id + ' idle'); show($('hungry'), S.hungry);
+    for (const j of JOBS){ const v = V.jobs[j.id], n = S.jobs[j.id]|0; show(v.row, S.b[j.need]); set(v.cnt, String(n)); able(v.minus, n > 0); able(v.plus, id > 0); }
+  }
+  else if (S.tab === 'works'){
+    for (const x of BLD){ const v = V.bld[x.id], n = S.b[x.id]|0, done = x.max && n >= x.max; show(v.b, x.req(S)); const c = costOf(x, n); if (dirty){ set(v.c, done ? 'Built' : costText(c)); set(v.q, x.max === 1 ? '' : '×' + n); } able(v.b, !done && afford(c)); }
+  }
+  else if (S.tab === 'light'){
+    cls($('tower'), 'lit', S.lit);
+    set($('b-lit'), S.fight ? 'The lamp must hold through the storm' : S.lit ? 'Douse the lamp' : 'Light the lamp (burns 0.25 oil/s)'); able($('b-lit'), !S.fight && (S.lit || S.res.oil >= 1));
+    set($('lightline'), S.lit ? 'The lamp is lit. Ships guided home: ' + S.ships + '. Castaways find you twice as fast.' : 'The lamp is dark. Ships guided home: ' + S.ships + '.');
+    for (const x of UPS){ const v = V.ups[x.id], n = S.up[x.id]|0, c = costOf(x, n); show(v.b, true); if (dirty){ set(v.c, costText(c)); set(v.q, 'level ' + n); } able(v.b, afford(c)); }
+    const full = S.facets >= FACETS, fc = facetCost(); show(V.lens.b, true);
+    if (dirty){ set(V.lens.c, full ? 'The lens is whole' : costText(fc)); set(V.lens.q, S.facets + '/' + FACETS); V.facets.forEach((s, i) => cls(s, 'on', i < S.facets)); }
+    able(V.lens.b, !full && facetOpen() && afford(fc));
+    show($('b-fleet'), full && !S.won);
+    set($('lensreq'), full || facetOpen() ? '' : 'The next facet will not seat until you have weathered ' + STORMS[S.storm].n + '. See the Watch tab.');
+  }
+  else if (S.tab === 'watch'){
+    const st = STORMS[S.storm], P = beam();
+    if (!st){ set($('stormname'), 'Clear skies'); set($('stormtext'), 'The sea has nothing left to throw at you.'); set($('stormline'), 'Beam strength ' + fmt(P)); show($('b-watch'), false); show($('a-bell'), false); bar(0); }
+    else {
+      set($('stormname'), st.n); set($('stormtext'), st.t);
+      const fury = S.fight ? Math.max(0, S.fury) : st.f, secs = fury / P;
+      bar(fury / st.f);
+      set($('stormline'), 'Fury ' + fmt(fury) + ' of ' + fmt(st.f) + ' · beam strength ' + fmt(P) + ' · about ' + dur(secs) + ' and ' + fmt(secs * .75) + ' oil to weather it');
+      show($('b-watch'), true); set($('b-watch'), S.fight ? 'Stand down' : S.lit ? 'Stand watch (lamp burns oil three times as fast)' : 'Light the lamp before you stand watch'); able($('b-watch'), S.fight || S.lit);
+      show($('a-bell'), S.fight);
+    }
+    if (dirty) STORMS.forEach((s, i) => { const v = V.keeps[i], own = K(i + 1); cls(v.d, 'no', !own); set(v.a, own ? s.k : 'Unknown'); set(v.b, own ? s.e : 'Weather ' + s.n + '.'); });
+  }
+  dirty = false;
+}
+const dur = s => s < 90 ? Math.ceil(s) + 's' : s < 5400 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1) + ' h';
+function bar(f){ const e = $('furybar'), t = 'scaleX(' + f.toFixed(3) + ')'; if (e._t !== t){ e._t = t; e.style.transform = t; } }
+
+/* ---------- loop: 4 logic ticks a second, nothing per-frame, nothing while hidden ---------- */
+function tick(){ if (document.hidden) return; advance(); const d = dirty; render(); if (d) dirty = false; }
+function start(hot){
+  load();
+  if (hot && hot.res && hot.last >= S.last){ const r = Object.assign(fresh(0).res, hot.res); S = Object.assign(fresh(0), hot); S.res = r; }
+  build(); drawLog(); advance(); dirty = true; render();
+  setInterval(tick, 250);
+  setInterval(save, 15000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else { dirty = true; tick(); } });
+  addEventListener('pagehide', save);
+  try { window.claude && window.claude.hot && window.claude.hot.snapshot(() => S); } catch(e){}
+}
+/* Home Screen install: only when opened as its own site in a browser tab, never inside a frame or once installed */
+(function(){
+  let top0 = false; try { top0 = self === top; } catch(e){}
+  const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  if (!top0 || standalone || location.protocol !== 'https:') return;
+  const b = document.getElementById('b-install'), hint = document.getElementById('installhint'); let ev = null;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ev = e; b.hidden = false; });
+  addEventListener('appinstalled', () => { b.hidden = true; hint.hidden = true; });
+  if (ios) b.hidden = false;
+  b.onclick = () => {
+    if (ev){ ev.prompt(); ev = null; return; }
+    hint.hidden = false;
+    hint.textContent = ios ? 'In Safari, tap the Share button, then "Add to Home Screen". Saltlight will open from its own icon, full screen.' : 'Open your browser menu and choose "Install app" or "Add to Home screen".';
+  };
+})();
+try { if ('serviceWorker' in navigator && self === top && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch(e){}
+(window.claude && window.claude.hot && window.claude.hot.ready) ? window.claude.hot.ready(start) : start({});
+</script>
+</body>
+</html>
