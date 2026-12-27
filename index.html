@@ -183,7 +183,7 @@ const JOBS = [
   {id:'comber',  n:'Comber',      need:'shelter',  out:{wood:.5},  tide:'low',  g:'tide'},
   {id:'kelper',  n:'Kelp cutter', need:'shelter',  out:{kelp:.4},  tide:'low',  g:'tide'},
   {id:'fisher',  n:'Fisher',      need:'weir',     out:{fish:.5},  tide:'high', g:'tide'},
-  {id:'salter',  n:'Salt boiler', need:'pans',     in:{kelp:.3},          out:{salt:.15}, g:'tools'},
+  {id:'salter',  n:'Salt boiler', need:'pans',     in:{kelp:.3},          out:{salt:.25}, g:'tools'},
   {id:'roper',   n:'Rope maker',  need:'ropewalk', in:{kelp:.3},          out:{rope:.12}, g:'tools'},
   {id:'presser', n:'Oil presser', need:'press',    in:{fish:.4},          out:{oil:.15},  g:'tools'},
   {id:'sawyer',  n:'Sawyer',      need:'sawpit',   in:{wood:.5},          out:{plank:.2}, g:'tools'},
@@ -212,7 +212,7 @@ const UPS = [
   {id:'tide',  n:'Tide tables',   d:'+25% for combers, kelp cutters and fishers.', c:{chart:5}, k:1.45},
   {id:'tools', n:'Better tools',  d:'+25% for every workshop job.',               c:{chart:8}, k:1.45}
 ];
-const F = [1200, 9000, 70000, 500000, 3e6, 2.5e7, 8e7];
+const F = [1200, 10000, 90000, 600000, 1.5e6, 2.5e7, 8e7];
 const FACETS = 5;
 const STORMS = [
   {n:'The Herring Squall',     f:F[0], t:'A short, mean blow out of the north. A good first test of the lamp.', k:'Storm glass',      e:'+25% for combers, kelp cutters, fishers and your own hands.'},
@@ -400,7 +400,7 @@ function eta(c){
     const rt = rate[r] || 0; if (rt <= 0) return 'Not gaining ' + RES[r].toLowerCase(); t = Math.max(t, need / rt); }
   return t > 0 ? 'Ready in about ' + dur(t) : '';
 }
-function facetCost(){ const m = Math.pow(2.5, S.facets); return {glass:Math.round(60*m), chart:Math.round(20*m), brass:Math.round(25*m)}; }
+function facetCost(){ const m = Math.pow(3, S.facets); return {glass:Math.round(60*m), chart:Math.round(20*m), brass:Math.round(25*m)}; }
 const sailGain = () => 1 + Math.max(0, S.storm - 5);
 function endOpen(){ set($('e-gain'), 'You can keep tending this island, or sail for the answering light and begin again with ' + sailGain() + (sailGain() > 1 ? " keeper's marks" : " keeper's mark") + ' (+15% to all work each, kept forever). Storms weathered beyond the fifth earn extra marks. Keepsakes always come with you.'); $('end').hidden = false; }
 const facetOpen = () => S.storm > S.facets;
