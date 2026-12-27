@@ -193,7 +193,7 @@ const JOBS = [
 ];
 const BLD = [
   {id:'shelter',  n:'Lean-to',      d:'A roof of wreck timber. Someone may see the smoke.', c:{wood:10}, max:1, req:s=>s.tot>=8},
-  {id:'hut',      n:'Hut',          d:'Room for two more folk.',                c:{wood:30, kelp:10}, k:1.25, req:s=>s.b.shelter},
+  {id:'hut',      n:'Hut',          d:'Room for two more folk.',                c:{wood:30, kelp:10}, p:2, req:s=>s.b.shelter},
   {id:'weir',     n:'Fishing weir', d:'Folk can fish. From now on, folk eat.',  c:{wood:60, kelp:30}, max:1, req:s=>s.b.shelter},
   {id:'store',    n:'Storehouse',   d:'Half again as much room in every store.', c:{wood:60}, k:1.4, req:s=>s.b.shelter},
   {id:'pans',     n:'Salt pans',    d:'Folk can boil kelp ash into salt.',      c:{wood:120, kelp:60}, max:1, req:s=>s.b.weir},
@@ -202,7 +202,7 @@ const BLD = [
   {id:'sawpit',   n:'Sawpit',       d:'Folk can saw driftwood into planks.',    c:{wood:300, rope:30}, max:1, req:s=>s.b.ropewalk},
   {id:'kiln',     n:'Glass kiln',   d:'Folk can blow glass from salt and fire.',c:{plank:80, salt:80}, max:1, req:s=>s.b.sawpit},
   {id:'smoke',    n:'Smokehouse',   d:'Folk eat 15% less fish.',                c:{wood:120, salt:60}, k:2, max:4, req:s=>s.b.pans},
-  {id:'cottage',  n:'Cottage',      d:'Room for four more folk.',               c:{plank:60, glass:20}, k:1.3, req:s=>s.b.kiln},
+  {id:'cottage',  n:'Cottage',      d:'Room for four more folk.',               c:{plank:60, glass:20}, p:2, req:s=>s.b.kiln},
   {id:'boat',     n:'Boathouse',    d:'Folk can dive the wrecks for brass.',    c:{plank:150, rope:100, chart:15}, max:1, req:s=>s.b.lamp},
   {id:'bell',     n:'Bell frame',   d:'Your fog bell strikes harder in a storm.', c:{brass:30, plank:80}, k:1.5, req:s=>s.b.boat},
   {id:'lamp',     n:'Mend the lamp',d:'Clear the gallery, rig the hoist, fill the well.', c:{oil:60, rope:50, plank:80}, max:1, req:s=>s.b.press && s.b.sawpit}
@@ -243,12 +243,12 @@ const cap = r => r === 'chart' ? Infinity : Math.round(100 * Math.pow(1.5, S.b.s
 const baseMult = () => (1 + .15 * S.marks) * (K(7) ? 2 : 1);
 const groupMult = g => g === 'tide' ? (1 + .25 * (S.up.tide|0)) * (K(1) ? 1.25 : 1) : g === 'tools' ? (1 + .25 * (S.up.tools|0)) * (K(5) ? 1.25 : 1) : 1;
 const beam = () => (2 + 2 * (S.up.wick|0) + (S.jobs.keeper|0) * crew(S.jobs.keeper) * (S.hungry ? .5 : 1)) * (1 + .5 * S.facets) * baseMult() * (K(3) ? 1.5 : 1);
-const crew = n => Math.pow(1.2, Math.floor((n|0) / 10));
+const crew = n => 1 + .2 * Math.floor((n|0) / 5);
 const housing = () => 2 * (S.b.shelter|0) + 2 * (S.b.hut|0) + 4 * (S.b.cottage|0);
 const idle = () => { let n = S.folk; for (const j of JOBS) n -= S.jobs[j.id]|0; return n; };
 const isLow = () => (S.t % 120) < 60;
 function gain(r, x){ S.res[r] = Math.min(cap(r), S.res[r] + x); S.seen[r] = 1; }
-function costOf(item, n){ const o = {}, m = Math.pow(item.k || 1, n|0); for (const r in item.c) o[r] = Math.ceil(item.c[r] * m); return o; }
+function costOf(item, n){ const o = {}, m = item.p ? 1 + Math.pow(n|0, item.p) / 6 : Math.pow(item.k || 1, n|0); for (const r in item.c) o[r] = Math.ceil(item.c[r] * m); return o; }
 function afford(c){ for (const r in c) if (S.res[r] < c[r]) return false; return true; }
 function pay(c){ for (const r in c) S.res[r] -= c[r]; }
 function log(m){ if (quiet) return; S.log.unshift(m); if (S.log.length > 25) S.log.length = 25; drawLog(); }
@@ -287,7 +287,7 @@ function step(dt){
   }
   if (S.folk < housing()){
     S.folkT += dt * (S.lit ? 2 : 1);
-    while (S.folkT >= 20 && S.folk < housing()){ S.folkT -= 20; S.folk++; log(ARRIVE[Math.floor(Math.random()*ARRIVE.length)]); }
+    while (S.folkT >= 15 && S.folk < housing()){ S.folkT -= 15; S.folk = Math.min(housing(), S.folk + 1 + Math.floor(S.folk / 25)); log(ARRIVE[Math.floor(Math.random()*ARRIVE.length)]); }
   } else S.folkT = 0;
 }
 function winStorm(){
@@ -320,7 +320,7 @@ function set(e, t){ if (e._t !== t){ e._t = t; e.textContent = t; } }
 function show(e, on){ on = !!on; if (e._s !== on){ e._s = on; e.hidden = !on; } }
 function cls(e, c, on){ on = !!on; const k = '_c' + c; if (e[k] !== on){ e[k] = on; e.classList.toggle(c, on); } }
 function able(e, on){ on = !!on; if (e._a !== on){ e._a = on; e.disabled = !on; } }
-const fmt = n => n < 1000 ? String(Math.floor(n + 1e-6)) : n < 1e6 ? (n / 1000).toFixed(1) + 'k' : (n / 1e6).toFixed(2) + 'M';
+const fmt = n => n < 1000 ? String(Math.floor(n + 1e-6)) : n < 1e6 ? (n / 1000).toFixed(1) + 'k' : n < 1e9 ? (n / 1e6).toFixed(2) + 'M' : n < 1e12 ? (n / 1e9).toFixed(2) + 'B' : (n / 1e12).toFixed(2) + 'T';
 const fr = v => Math.abs(v) < .005 ? '' : (v > 0 ? '+' : '') + (Math.abs(v) < 10 ? v.toFixed(2) : v.toFixed(0)) + '/s';
 const costText = c => Object.keys(c).map(r => fmt(c[r]) + ' ' + RES[r].toLowerCase()).join(' · ');
 
@@ -447,7 +447,7 @@ function render(){
   if (S.tab === 'shore'){ show($('a-kelp'), S.tot >= 5); show($('a-fish'), S.b.weir); }
   else if (S.tab === 'folk'){
     const id = idle(); set($('folkline'), 'Folk ' + S.folk + ' of ' + housing() + ' · ' + id + ' idle'); show($('hungry'), S.hungry);
-    for (const j of JOBS){ const v = V.jobs[j.id], n = S.jobs[j.id]|0; show(v.row, S.b[j.need]); set(v.cnt, String(n)); set(v.bonus, n >= 10 ? 'Practised crew ×' + crew(n).toFixed(2) + ' · next at ' + (Math.floor(n / 10) + 1) * 10 : n > 0 ? 'Crew bonus at 10' : ''); able(v.minus, n > 0); able(v.plus, id > 0); }
+    for (const j of JOBS){ const v = V.jobs[j.id], n = S.jobs[j.id]|0; show(v.row, S.b[j.need]); set(v.cnt, String(n)); set(v.bonus, n >= 5 ? 'Practised crew ×' + crew(n).toFixed(2) + ' · next at ' + (Math.floor(n / 5) + 1) * 5 : n > 0 ? 'Crew bonus at 5' : ''); able(v.minus, n > 0); able(v.plus, id > 0); }
   }
   else if (S.tab === 'works'){
     for (const x of BLD){ const v = V.bld[x.id], n = S.b[x.id]|0, done = x.max && n >= x.max; show(v.b, x.req(S)); const c = costOf(x, n); if (dirty){ set(v.c, done ? 'Built' : costText(c)); set(v.q, x.max === 1 ? '' : '×' + n); } set(v.w, done ? '' : eta(c)); able(v.b, !done && afford(c)); }
