@@ -35,14 +35,16 @@ header{padding:calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-i
 .top{display:flex;align-items:baseline;gap:10px}
 .top h1{font-size:22px;color:var(--amber);letter-spacing:.5px}
 .top #tide{margin-left:auto;font-size:13px;color:var(--teal)}
-#res{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 10px;margin-top:8px;font-size:13px}
+#res{display:grid;grid-template-columns:repeat(3,1fr);gap:5px 12px;margin-top:8px;font-size:14px}
+#b-set{min-height:36px;min-width:40px;padding:2px 8px;text-align:center;font-size:18px;background:none;border-color:var(--line)}
+#b-set.on{color:var(--amber);border-color:var(--amber)}
 .chip{display:flex;justify-content:space-between;gap:6px;white-space:nowrap;overflow:hidden}
 .chip b{font-weight:600;font-variant-numeric:tabular-nums}
 .chip i{font-style:normal;color:var(--dim);font-size:11px;margin-left:3px}
 .chip.full b{color:var(--amber)}
 </style>
 <header>
-  <div class="top"><h1>Saltlight</h1><span class="dim small" id="marks"></span><span id="tide"></span></div>
+  <div class="top" style="align-items:center"><h1>Saltlight</h1><span class="dim small" id="marks"></span><span id="tide"></span><button id="b-set" aria-label="Settings">⚙</button></div>
   <div id="res"></div>
 </header>
 
@@ -79,8 +81,17 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px calc(1
 </style>
 <section class="tab" id="t-folk" hidden>
   <div><span id="folkline"></span> <span class="small" id="hungry" hidden></span></div>
-  <button class="card small" id="b-auto" style="text-align:center"></button>
+  <div class="small dim">×4 → 100 means the crew works at ×4 and doubles again at 100 folk.</div>
   <div class="tab" id="jobs"></div>
+</section>
+
+<section class="tab" id="t-settings" hidden>
+  <h2 style="font-size:18px">Settings</h2>
+  <div class="row"><div class="info"><div>Newcomers</div><div class="small dim" id="autotext"></div></div><button id="b-auto" style="min-width:76px;font-size:15px"></button></div>
+  <h2 style="font-size:18px;margin-top:6px">Saves</h2>
+  <div class="small dim">Three separate islands. Starting a new one never touches the others.</div>
+  <div class="tab" id="slots"></div>
+  <div class="small dim" id="build"></div>
 </section>
 
 <section class="tab" id="t-works" hidden>
@@ -112,7 +123,6 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px calc(1
   <div class="small dim" id="lensreq"></div>
   <button class="card" id="b-fleet" hidden style="text-align:center;border-color:var(--amber)">The lens is whole. Call the fleet home.</button>
   <button class="card" id="b-sail" hidden style="text-align:center">The fleet is home. Sail on, or stay?</button>
-  <button class="card dim small" id="b-reset" style="margin-top:18px;text-align:center">Wipe save and start over</button>
 </section>
 <style>
 .bar{height:12px;background:var(--line);border-radius:6px;overflow:hidden}
@@ -179,7 +189,9 @@ nav button.on{color:var(--amber)}
 <script>
 'use strict';
 /* ---------- data ---------- */
-const KEY = 'saltlight1';
+const BUILD = 10, SLOTS = 3;
+let slot = 0; try { slot = Math.min(SLOTS - 1, Math.max(0, +localStorage.getItem('saltlight1_slot') || 0)); } catch(e){}
+const keyOf = i => i ? 'saltlight1_s' + (i + 1) : 'saltlight1';
 const RES = {wood:'Driftwood', kelp:'Kelp', fish:'Fish', salt:'Salt', rope:'Rope', oil:'Lamp oil', plank:'Planks', glass:'Glass', brass:'Brass', chart:'Charts'};
 const JOBS = [
   {id:'comber',  n:'Comber',      need:'shelter',  out:{wood:.6},  g:'tide'},
@@ -237,9 +249,9 @@ function fresh(marks, keep){
 }
 let S = fresh(0), stall = {}, rate = {}, quiet = false, dirty = true;
 function load(){
-  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.res) { const f = fresh(0); S = Object.assign(f, o); S.res = Object.assign(fresh(0).res, o.res); S.keep = o.keep || {}; if (o.want === undefined) S.want = !!o.lit; } } catch(e){}
+  try { const o = JSON.parse(localStorage.getItem(keyOf(slot))); if (o && o.res) { const f = fresh(0); S = Object.assign(f, o); S.res = Object.assign(fresh(0).res, o.res); S.keep = o.keep || {}; if (o.want === undefined) S.want = !!o.lit; } } catch(e){}
 }
-function save(){ S.last = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+function save(){ S.last = Date.now(); S.slot = slot; try { localStorage.setItem(keyOf(slot), JSON.stringify(S)); localStorage.setItem('saltlight1_slot', String(slot)); } catch(e){} }
 
 /* ---------- rules ---------- */
 const K = i => S.keep['k' + i] ? 1 : 0;
@@ -349,10 +361,10 @@ function build(){
   for (const j of JOBS){
     const row = h('div','row'), info = h('div','info'), minus = h('button','','−'), cnt = h('span','cnt','0'), plus = h('button','','+');
     const io = j.txt || (j.in ? Object.keys(j.in).map(r => '−' + j.in[r] + ' ' + RES[r].toLowerCase()).join(', ') + ' → ' : '') + Object.keys(j.out).map(r => '+' + j.out[r] + ' ' + RES[r].toLowerCase()).join(', ') + '';
-    const bonus = h('div','small'), warn = h('div','small'); bonus.style.color = 'var(--teal)'; warn.style.color = 'var(--amber)'; info.append(h('div','',j.n), h('div','small dim',io), bonus, warn); row.append(info, minus, cnt, plus); row.hidden = true; $('jobs').append(row);
+    const bonus = h('span','small'), warn = h('div','small'), stock = h('div','small dim'), nm = h('div','',j.n + ' '); bonus.style.color = 'var(--teal)'; warn.style.color = 'var(--amber)'; nm.append(bonus); info.append(nm, stock, warn); row.append(info, minus, cnt, plus); row.hidden = true; $('jobs').append(row);
     hold(minus, () => { if ((S.jobs[j.id]|0) > 0){ S.jobs[j.id]--; render(); } });
     hold(plus, () => { if (idle() > 0){ S.jobs[j.id] = (S.jobs[j.id]|0) + 1; render(); } });
-    V.jobs[j.id] = {row, minus, cnt, plus, bonus, warn};
+    V.jobs[j.id] = {row, minus, cnt, plus, bonus, warn, stock, io, out:Object.keys(j.out)[0]};
   }
   const card = (item, host, onbuy) => { const b = h('button','card'), t = h('div','t'), n = h('span','',item.n), q = h('span','dim small'); t.append(n, q); const c = h('div','c'), w = h('div','small dim'); b.append(t, h('div','small dim',item.d), c, w); b.hidden = true; host.append(b); b.onclick = onbuy; return {b, q, c, w}; };
   for (const x of BLD) V.bld[x.id] = card(x, $('blds'), () => buy(x, S.b));
@@ -363,6 +375,8 @@ function build(){
   bindAct('a-wood', 'wood', .7); bindAct('a-kelp', 'kelp', .9); bindAct('a-fish', 'fish', 1.1);
   for (let i = 0; i < STORMS.length; i++){ const d = h('div','keep'), a = h('div'), b = h('div','small dim'); d.append(a, b); $('keeps').append(d); V.keeps.push({d, a, b}); }
   $('b-auto').onclick = () => { S.auto = S.auto === false; if (S.auto) settle(idle()); render(); };
+  $('b-set').onclick = () => { if (S.tab === 'settings') S.tab = S.back || 'shore'; else { S.back = S.tab; S.tab = 'settings'; drawSlots(); } render(); };
+  set($('build'), 'Saltlight build ' + BUILD + '. Saves are kept on this device only.');
   $('b-watch').onclick = () => {
     if (S.fight){ S.fight = false; log('You stand down. The storm keeps the wounds you gave it.'); }
     else if (S.lit && S.storm < STORMS.length){ S.fight = true; if (!(S.fury > 0) || S.fury > STORMS[S.storm].f) S.fury = STORMS[S.storm].f; log('You stand watch. ' + STORMS[S.storm].n + ' comes in over the bar.'); }
@@ -373,8 +387,7 @@ function build(){
     S.fury -= Math.max(5, beam()) * (1 + .5 * (S.b.bell|0)); b.classList.remove('cd'); void b.offsetWidth; b.classList.add('cd');
     if (S.fury <= 0) winStorm(); render(); }; }
   $('b-lit').onclick = () => { if (S.fight) return; S.want = !S.lit; if (S.lit) S.lit = false; else if (S.res.oil >= 1){ S.lit = true; log('The lamp catches. The beam swings out over the water.'); } dirty = true; render(); };
-  let armed = 0;
-  $('b-reset').onclick = () => { if (Date.now() - armed < 4000){ S = fresh(0); save(); location.reload(); } else { armed = Date.now(); $('b-reset').textContent = 'Tap again to wipe everything'; setTimeout(() => { $('b-reset').textContent = 'Wipe save and start over'; }, 4000); } };
+  let armed = -1, armedAt = 0;
   $('b-sail').onclick = endOpen;
   $('b-fleet').onclick = finOpen; $('fin-go').onclick = finStart; $('fin-x').onclick = () => { fin = null; $('fin').hidden = true; };
   { const L = $('sea').children; for (let i = 0; i < L.length; i++) L[i].addEventListener('pointerdown', () => aim(i)); }
@@ -454,22 +467,49 @@ function finFrame(now){
 function finEnd(){ const got = fin.saved; fin = null;
   if (got >= FIN.need){ S.won = true; log('The fleet is home. ' + got + ' of ' + FIN.n + ' hulls lie safe inside the reef.'); save(); $('fin').hidden = true; endOpen(); dirty = true; render(); }
   else { set($('fin-msg'), got + ' of ' + FIN.n + ' came through, and the fleet needs ' + FIN.need + '. The rest stand off and wait for your signal.'); set($('fin-go'), 'Try again'); $('fin-go').hidden = false; } }
+/* ---------- saves ---------- */
+function peek(i){ try { const o = JSON.parse(localStorage.getItem(keyOf(i))); return o && o.res ? o : null; } catch(e){ return null; } }
+function useSlot(i, wipe){
+  save(); fin = null; $('fin').hidden = true; $('end').hidden = true;
+  slot = i; S = fresh(0); if (wipe){ save(); } else load();
+  S.tab = 'shore'; save(); dirty = true; drawLog(); advance(); render();
+}
+let delArm = -1, delAt = 0;
+function drawSlots(){
+  const host = $('slots'); host.textContent = '';
+  for (let i = 0; i < SLOTS; i++){
+    const o = i === slot ? S : peek(i), row = h('div','row'), info = h('div','info');
+    info.append(h('div','', 'Island ' + (i + 1) + (i === slot ? ' · playing now' : '')), h('div','small dim', o ? o.folk + ' folk · ' + (o.storm|0) + ' storms weathered · ' + (o.facets|0) + ' of ' + FACETS + ' facets' + (o.marks ? ' · keeper ×' + o.marks : '') : 'Empty'));
+    row.append(info);
+    const btn = (label, fn) => { const b = h('button','',label); b.style.cssText = 'min-width:64px;font-size:14px;text-align:center'; b.onclick = fn; row.append(b); return b; };
+    if (i !== slot) btn(o ? 'Play' : 'New', () => { useSlot(i, !o); S.tab = 'settings'; drawSlots(); render(); });
+    if (o){ const armedNow = delArm === i && Date.now() - delAt < 4000;
+      btn(armedNow ? 'Sure?' : (i === slot ? 'Restart' : 'Delete'), () => {
+        if (delArm === i && Date.now() - delAt < 4000){ delArm = -1;
+          if (i === slot){ useSlot(i, true); S.tab = 'settings'; } else { try { localStorage.removeItem(keyOf(i)); } catch(e){} }
+          drawSlots(); render(); }
+        else { delArm = i; delAt = Date.now(); drawSlots(); setTimeout(() => { if (S.tab === 'settings') drawSlots(); }, 4100); } }); }
+    host.append(row);
+  }
+}
 function drawLog(){ const L = $('log'); L.textContent = ''; for (let i = 0; i < S.log.length && i < 12; i++) L.append(h('p','',S.log[i])); }
 
 function render(){
   // header
-  for (const r in RES){ const v = V.res[r]; show(v.c, S.seen[r]); if (!S.seen[r]) continue; const c = cap(r); set(v.b, c === Infinity ? fmt(S.res[r]) : fmt(S.res[r]) + '/' + fmt(c)); set(v.i, fr(rate[r] || 0)); cls(v.c, 'full', S.res[r] >= c); }
+  for (const r in RES){ const v = V.res[r]; show(v.c, S.seen[r]); if (!S.seen[r]) continue; const c = cap(r); set(v.b, fmt(S.res[r])); cls(v.c, 'full', S.res[r] >= c); }
   const left = 60 - (S.t % 60); set($('tide'), (isLow() ? 'Low tide' : 'High tide') + ' · turns in ' + Math.ceil(left) + 's');
   set($('marks'), S.marks ? 'Keeper ×' + S.marks : '');
   // tabs
-  const open = {shore:true, works:S.tot >= 8 || S.b.shelter, folk:S.b.shelter, light:S.b.lamp, watch:S.b.lamp};
+  const open = {settings:true, shore:true, works:S.tot >= 8 || S.b.shelter, folk:S.b.shelter, light:S.b.lamp, watch:S.b.lamp};
   if (!open[S.tab]) S.tab = 'shore';
   for (const t in V.tabs){ show(V.tabs[t], open[t]); cls(V.tabs[t], 'on', S.tab === t); show($('t-' + t), S.tab === t); }
+  show($('t-settings'), S.tab === 'settings'); cls($('b-set'), 'on', S.tab === 'settings');
+  if (S.tab === 'settings'){ set($('b-auto'), S.auto === false ? 'Wait idle' : 'Auto-join'); set($('autotext'), S.auto === false ? 'New arrivals wait idle until you place them.' : 'New arrivals join crews in your current mix.'); }
   if (S.tab === 'shore'){ set($('a-wood'), HANDNAME.wood + '  +' + fmt(hand('wood'))); set($('a-kelp'), HANDNAME.kelp + '  +' + fmt(hand('kelp'))); set($('a-fish'), HANDNAME.fish + '  +' + fmt(hand('fish'))); set($('tidehint'), isLow() ? 'Low tide: your own combing' + (S.tot >= 5 ? ' and kelp cutting count' : ' counts') + ' double.' : S.b.weir ? 'High tide: your own netting counts double.' : 'High tide. The shore gives less to your hands until it turns.'); show($('a-kelp'), S.tot >= 5); show($('a-fish'), S.b.weir); }
   else if (S.tab === 'folk'){
-    set($('b-auto'), S.auto === false ? 'Newcomers wait idle until you place them. Tap to change.' : 'Newcomers join crews in your current mix. Tap to change.');
     const id = idle(); set($('folkline'), 'Folk ' + S.folk + ' of ' + housing() + ' · ' + id + ' idle'); show($('hungry'), S.b.weir); set($('hungry'), S.fed ? '· well fed, +' + Math.round((fedMult() - 1) * 100) + '% work' : '· no fish to spare, so no well-fed bonus'); $('hungry').style.color = S.fed ? 'var(--teal)' : 'var(--dim)';
-    for (const j of JOBS){ const v = V.jobs[j.id], n = S.jobs[j.id]|0; show(v.row, S.b[j.need]); set(v.cnt, String(n)); set(v.warn, n > 0 && stall[j.id] ? stall[j.id] : ''); set(v.bonus, n > 0 ? (n >= 10 ? 'Practised crew ×' + crew(n) + ' · ' : '') + (crewNext(n) ? 'output doubles at ' + crewNext(n) : '') : ''); able(v.minus, n > 0); able(v.plus, id > 0); }
+    for (const j of JOBS){ const v = V.jobs[j.id], n = S.jobs[j.id]|0; show(v.row, S.b[j.need]); set(v.cnt, String(n)); set(v.warn, n > 0 && stall[j.id] ? stall[j.id] : ''); set(v.bonus, n > 0 ? '×' + crew(n) + (crewNext(n) ? ' → ' + crewNext(n) : '') : '');
+      { const r = v.out; set(v.stock, !n ? v.io : !r ? 'Beam strength ' + fmt(beam()) : RES[r] + ' ' + fmt(S.res[r]) + (cap(r) === Infinity ? '' : ' / ' + fmt(cap(r))) + (fr(rate[r] || 0) ? '  ·  ' + fr(rate[r] || 0) : '')); } able(v.minus, n > 0); able(v.plus, id > 0); }
   }
   else if (S.tab === 'works'){
     for (const x of BLD){ const v = V.bld[x.id], n = S.b[x.id]|0, done = x.max && n >= x.max; show(v.b, x.req(S)); const c = costOf(x, n); if (dirty){ set(v.c, done ? 'Built' : costText(c)); set(v.q, x.max === 1 ? '' : '×' + n); } set(v.w, done ? '' : eta(c)); able(v.b, !done && afford(c)); }
@@ -507,7 +547,7 @@ function bar(f){ const e = $('furybar'), t = 'scaleX(' + f.toFixed(3) + ')'; if 
 function tick(){ if (document.hidden) return; advance(); const d = dirty; render(); if (d) dirty = false; }
 function start(hot){
   load();
-  if (hot && hot.res && hot.last >= S.last){ const r = Object.assign(fresh(0).res, hot.res); S = Object.assign(fresh(0), hot); S.res = r; }
+  if (hot && hot.res && (hot.slot|0) === slot && hot.last >= S.last){ const r = Object.assign(fresh(0).res, hot.res); S = Object.assign(fresh(0), hot); S.res = r; }
   build(); drawLog(); advance(); dirty = true; render();
   setInterval(tick, 250);
   setInterval(save, 15000);
