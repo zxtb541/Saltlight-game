@@ -34,7 +34,7 @@ h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:normal;margin:0}
 header{padding:calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 8px calc(14px + env(safe-area-inset-left));border-bottom:1px solid var(--line);flex:none}
 .top{display:flex;align-items:baseline;gap:10px}
 .top h1{font-size:22px;color:var(--amber);letter-spacing:.5px}
-.top #tide{margin-left:auto;font-size:13px;color:var(--teal)}
+.top #b-set{margin-left:auto}
 #res{display:grid;grid-template-columns:repeat(3,1fr);gap:5px 12px;margin-top:8px;font-size:14px}
 #b-set{min-height:36px;min-width:40px;padding:2px 8px;text-align:center;font-size:18px;background:none;border-color:var(--line)}
 #b-set.on{color:var(--amber);border-color:var(--amber)}
@@ -44,7 +44,7 @@ header{padding:calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-i
 .chip.full b{color:var(--amber)}
 </style>
 <header>
-  <div class="top" style="align-items:center"><h1>Saltlight</h1><span class="dim small" id="marks"></span><span id="tide"></span><button id="b-set" aria-label="Settings">⚙</button></div>
+  <div class="top" style="align-items:center"><h1>Saltlight</h1><span class="dim small" id="marks"></span><button id="b-set" aria-label="Settings">⚙</button></div>
   <div id="res"></div>
 </header>
 
@@ -62,7 +62,7 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px calc(1
 <section class="tab" id="t-shore">
   <button class="card" id="b-install" hidden style="text-align:center;border-color:var(--amber)">Add Saltlight to your Home Screen</button>
   <div class="small dim" id="installhint" hidden></div>
-  <div class="small" id="tidehint" style="color:var(--teal)"></div>
+  <div class="small dim" id="handhint"></div>
   <button class="act" id="a-wood">Comb the shore</button>
   <button class="act" id="a-kelp" hidden>Cut kelp</button>
   <button class="act" id="a-fish" hidden>Net the shallows</button>
@@ -74,7 +74,9 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px calc(1
 .row .info{flex:1;min-width:0}
 .row .cnt{width:28px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
 .row button{min-width:48px;text-align:center;font-size:20px;padding:6px;background:var(--bg)}
-.card{display:block;width:100%}
+.card{display:block;width:100%;padding:9px 12px}
+.grp{font-size:13px;color:var(--dim);letter-spacing:.6px;text-transform:uppercase;margin:6px 0 -4px}
+.card .w{color:var(--dim)}
 .card .t{display:flex;justify-content:space-between;gap:8px}
 .card .c{font-size:13px;color:var(--amber);margin-top:2px}
 .hungry{color:var(--bad)}
@@ -95,7 +97,13 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px calc(1
 </section>
 
 <section class="tab" id="t-works" hidden>
-  <div class="tab" id="blds"></div>
+  <div class="grp" id="g-new">New works</div>
+  <div class="tab" id="bl-new"></div>
+  <div class="grp" id="g-home">Homes</div>
+  <div class="tab" id="bl-home"></div>
+  <div class="grp" id="g-more">Stores and comforts</div>
+  <div class="tab" id="bl-more"></div>
+  <div class="small dim" id="built"></div>
 </section>
 
 <style>
@@ -141,6 +149,7 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px calc(1
   <h2 style="font-size:18px;margin-top:6px">Keepsakes</h2>
   <div class="small dim">Each storm leaves one behind. They stay with you forever, even when you sail on.</div>
   <div class="tab" id="keeps"></div>
+  <div class="small dim" id="keepmore"></div>
 </section>
 </main>
 
@@ -189,7 +198,7 @@ nav button.on{color:var(--amber)}
 <script>
 'use strict';
 /* ---------- data ---------- */
-const BUILD = 10, SLOTS = 3;
+const BUILD = 11, SLOTS = 3;
 let slot = 0; try { slot = Math.min(SLOTS - 1, Math.max(0, +localStorage.getItem('saltlight1_slot') || 0)); } catch(e){}
 const keyOf = i => i ? 'saltlight1_s' + (i + 1) : 'saltlight1';
 const RES = {wood:'Driftwood', kelp:'Kelp', fish:'Fish', salt:'Salt', rope:'Rope', oil:'Lamp oil', plank:'Planks', glass:'Glass', brass:'Brass', chart:'Charts'};
@@ -225,7 +234,7 @@ const BLD = [
 ];
 const UPS = [
   {id:'wick',  n:'Trim the wick', d:'A stronger beam (+2, then +10% of the whole), and ships find you 25% more often.',             c:{glass:10, oil:20}, k:1.5},
-  {id:'tide',  n:'Tide tables',   d:'+25% for combers, kelp cutters and fishers.', c:{chart:5}, k:1.45},
+  {id:'tide',  n:'Shore lore',    d:'+25% for combers, kelp cutters, fishers and your own hauls.', c:{chart:5}, k:1.45},
   {id:'tools', n:'Better tools',  d:'+25% for every workshop job.',               c:{chart:8}, k:1.45}
 ];
 const F = [1200, 6e4, 1.5e6, 2e7, 1.5e8, 3e9, 1.2e10];
@@ -366,8 +375,9 @@ function build(){
     hold(plus, () => { if (idle() > 0){ S.jobs[j.id] = (S.jobs[j.id]|0) + 1; render(); } });
     V.jobs[j.id] = {row, minus, cnt, plus, bonus, warn, stock, io, out:Object.keys(j.out)[0]};
   }
-  const card = (item, host, onbuy) => { const b = h('button','card'), t = h('div','t'), n = h('span','',item.n), q = h('span','dim small'); t.append(n, q); const c = h('div','c'), w = h('div','small dim'); b.append(t, h('div','small dim',item.d), c, w); b.hidden = true; host.append(b); b.onclick = onbuy; return {b, q, c, w}; };
-  for (const x of BLD) V.bld[x.id] = card(x, $('blds'), () => buy(x, S.b));
+  const card = (item, host, onbuy) => { const b = h('button','card'), t = h('div','t'), n = h('span','',item.n), q = h('span','dim small'); t.append(n, q); const line = h('div','c'), c = h('span'), w = h('span','w'); line.append(c, w); b.append(t, h('div','small dim',item.d), line); b.hidden = true; host.append(b); b.onclick = onbuy; return {b, q, c, w}; };
+  const HOMES = {hut:1, cottage:1, long:1, terrace:1};
+  for (const x of BLD){ x.grp = x.max === 1 ? 'new' : HOMES[x.id] ? 'home' : 'more'; V.bld[x.id] = card(x, $('bl-' + x.grp), () => buy(x, S.b)); }
   for (const x of UPS) V.ups[x.id] = card(x, $('ups'), () => buy(x, S.up));
   V.lens = card({n:'Cut a facet', d:'Grind and seat one facet of the Great Lens.'}, $('lens'), cutFacet);
   for (let i = 0; i < FACETS; i++){ const s = h('span'); $('facets').append(s); V.facets.push(s); }
@@ -405,13 +415,13 @@ function hold(b, fn){
 const cdUntil = {};
 const HAND = {wood:JOBS[0], kelp:JOBS[1], fish:JOBS[2]};
 const HANDNAME = {wood:'Comb the shore', kelp:'Cut kelp', fish:'Net the shallows'};
-function hand(r){ const tideOk = r === 'fish' ? !isLow() : isLow(), jb = HAND[r]; return (tideOk ? 2 : 1) * baseMult() * (K(1) ? 1.25 : 1) * (1 + 1.5 * (S.jobs[jb.id]|0) * crew(S.jobs[jb.id]) * jb.out[r] * (1 + .25 * (S.up.tide|0))); }
+function hand(r){ const jb = HAND[r]; return 1.5 * baseMult() * (K(1) ? 1.25 : 1) * (1 + 1.5 * (S.jobs[jb.id]|0) * crew(S.jobs[jb.id]) * jb.out[r] * (1 + .25 * (S.up.tide|0))); }
 function bindAct(id, r, cd){
   const b = $(id); b.style.setProperty('--cd', cd + 's');
   b.onclick = () => {
-    const now = performance.now(); if (now < (cdUntil[id] || 0)) return; cdUntil[id] = now + cd * 1000;
+    const now = performance.now(); if (now < (cdUntil.hand || 0)) return; cdUntil.hand = now + cd * 1000;
     gain(r, hand(r)); if (r === 'wood') S.tot++;
-    b.classList.remove('cd'); void b.offsetWidth; b.classList.add('cd');
+    for (const k of ['a-wood','a-kelp','a-fish']){ const e = $(k); e.style.setProperty('--cd', cd + 's'); e.classList.remove('cd'); void e.offsetWidth; e.classList.add('cd'); }
     if (r === 'wood' && S.tot === 5) log('Kelp lies thick on the rocks. It burns, it binds, it can be eaten at a push.');
     if (r === 'wood' && S.tot === 8) log('Enough timber for a roof, nearly.');
     render();
@@ -427,6 +437,7 @@ function buy(item, bag){
   if (item.id === 'boat') log('The boat is tarred and tight. There is brass in the wrecks for anyone who can hold their breath.');
   save(); render();
 }
+const wt = e => e ? '  ·  ' + e.charAt(0).toLowerCase() + e.slice(1) : '';
 function eta(c){
   let t = 0;
   for (const r in c){ const need = c[r] - S.res[r]; if (need <= 0) continue;
@@ -497,31 +508,33 @@ function drawLog(){ const L = $('log'); L.textContent = ''; for (let i = 0; i < 
 function render(){
   // header
   for (const r in RES){ const v = V.res[r]; show(v.c, S.seen[r]); if (!S.seen[r]) continue; const c = cap(r); set(v.b, fmt(S.res[r])); cls(v.c, 'full', S.res[r] >= c); }
-  const left = 60 - (S.t % 60); set($('tide'), (isLow() ? 'Low tide' : 'High tide') + ' · turns in ' + Math.ceil(left) + 's');
-  set($('marks'), S.marks ? 'Keeper ×' + S.marks : '');
+    set($('marks'), S.marks ? 'Keeper ×' + S.marks : '');
   // tabs
   const open = {settings:true, shore:true, works:S.tot >= 8 || S.b.shelter, folk:S.b.shelter, light:S.b.lamp, watch:S.b.lamp};
   if (!open[S.tab]) S.tab = 'shore';
   for (const t in V.tabs){ show(V.tabs[t], open[t]); cls(V.tabs[t], 'on', S.tab === t); show($('t-' + t), S.tab === t); }
   show($('t-settings'), S.tab === 'settings'); cls($('b-set'), 'on', S.tab === 'settings');
   if (S.tab === 'settings'){ set($('b-auto'), S.auto === false ? 'Wait idle' : 'Auto-join'); set($('autotext'), S.auto === false ? 'New arrivals wait idle until you place them.' : 'New arrivals join crews in your current mix.'); }
-  if (S.tab === 'shore'){ set($('a-wood'), HANDNAME.wood + '  +' + fmt(hand('wood'))); set($('a-kelp'), HANDNAME.kelp + '  +' + fmt(hand('kelp'))); set($('a-fish'), HANDNAME.fish + '  +' + fmt(hand('fish'))); set($('tidehint'), isLow() ? 'Low tide: your own combing' + (S.tot >= 5 ? ' and kelp cutting count' : ' counts') + ' double.' : S.b.weir ? 'High tide: your own netting counts double.' : 'High tide. The shore gives less to your hands until it turns.'); show($('a-kelp'), S.tot >= 5); show($('a-fish'), S.b.weir); }
+  if (S.tab === 'shore'){ set($('a-wood'), HANDNAME.wood + '  +' + fmt(hand('wood'))); set($('a-kelp'), HANDNAME.kelp + '  +' + fmt(hand('kelp'))); set($('a-fish'), HANDNAME.fish + '  +' + fmt(hand('fish'))); set($('handhint'), S.folk ? 'One pair of hands: pick what the island is shortest of. Each haul is worth about a second and a half of that whole crew.' : ''); show($('a-kelp'), S.tot >= 5); show($('a-fish'), S.b.weir); }
   else if (S.tab === 'folk'){
     const id = idle(); set($('folkline'), 'Folk ' + S.folk + ' of ' + housing() + ' · ' + id + ' idle'); show($('hungry'), S.b.weir); set($('hungry'), S.fed ? '· well fed, +' + Math.round((fedMult() - 1) * 100) + '% work' : '· no fish to spare, so no well-fed bonus'); $('hungry').style.color = S.fed ? 'var(--teal)' : 'var(--dim)';
     for (const j of JOBS){ const v = V.jobs[j.id], n = S.jobs[j.id]|0; show(v.row, S.b[j.need]); set(v.cnt, String(n)); set(v.warn, n > 0 && stall[j.id] ? stall[j.id] : ''); set(v.bonus, n > 0 ? '×' + crew(n) + (crewNext(n) ? ' → ' + crewNext(n) : '') : '');
       { const r = v.out; set(v.stock, !n ? v.io : !r ? 'Beam strength ' + fmt(beam()) : RES[r] + ' ' + fmt(S.res[r]) + (cap(r) === Infinity ? '' : ' / ' + fmt(cap(r))) + (fr(rate[r] || 0) ? '  ·  ' + fr(rate[r] || 0) : '')); } able(v.minus, n > 0); able(v.plus, id > 0); }
   }
   else if (S.tab === 'works'){
-    for (const x of BLD){ const v = V.bld[x.id], n = S.b[x.id]|0, done = x.max && n >= x.max; show(v.b, x.req(S)); const c = costOf(x, n); if (dirty){ set(v.c, done ? 'Built' : costText(c)); set(v.q, x.max === 1 ? '' : '×' + n); } set(v.w, done ? '' : eta(c)); able(v.b, !done && afford(c)); }
+    const seen = {new:0, home:0, more:0}, built = [];
+    for (const x of BLD){ const v = V.bld[x.id], n = S.b[x.id]|0, done = x.max && n >= x.max, vis = !!x.req(S) && !done; if (done) built.push(x.n); if (vis) seen[x.grp]++;
+      show(v.b, vis); if (!vis) continue; const c = costOf(x, n); if (dirty){ set(v.c, costText(c)); set(v.q, x.max === 1 ? '' : '×' + n); } set(v.w, wt(eta(c))); able(v.b, afford(c)); }
+    show($('g-new'), seen.new); show($('g-home'), seen.home); show($('g-more'), seen.more); set($('built'), built.length ? 'Already standing: ' + built.join(', ') + '.' : '');
   }
   else if (S.tab === 'light'){
     cls($('tower'), 'lit', S.lit);
     set($('b-lit'), S.fight ? 'The lamp must hold through the storm' : S.lit ? 'Douse the lamp' : 'Light the lamp (burns 0.25 oil/s)'); able($('b-lit'), !S.fight && (S.lit || S.res.oil >= 1));
     set($('lightline'), S.lit ? 'The lamp is lit. Ships guided home: ' + S.ships + '. Castaways find you twice as fast.' : (S.want ? 'The lamp is out of oil and will relight itself at 20 oil.' : 'The lamp is dark.') + ' Ships guided home: ' + S.ships + '.');
-    for (const x of UPS){ const v = V.ups[x.id], n = S.up[x.id]|0, c = costOf(x, n); show(v.b, true); if (dirty){ set(v.c, costText(c)); set(v.q, 'level ' + n); } set(v.w, eta(c)); able(v.b, afford(c)); }
+    for (const x of UPS){ const v = V.ups[x.id], n = S.up[x.id]|0, c = costOf(x, n); show(v.b, true); if (dirty){ set(v.c, costText(c)); set(v.q, 'level ' + n); } set(v.w, wt(eta(c))); able(v.b, afford(c)); }
     const full = S.facets >= FACETS, fc = facetCost(); show(V.lens.b, true);
     if (dirty){ set(V.lens.c, full ? 'The lens is whole' : costText(fc)); set(V.lens.q, S.facets + '/' + FACETS); V.facets.forEach((s, i) => cls(s, 'on', i < S.facets)); }
-    set(V.lens.w, full || !facetOpen() ? '' : eta(fc)); able(V.lens.b, !full && facetOpen() && afford(fc));
+    set(V.lens.w, full || !facetOpen() ? '' : wt(eta(fc))); able(V.lens.b, !full && facetOpen() && afford(fc));
     show($('b-fleet'), full && !S.won); show($('b-sail'), S.won);
     set($('lensreq'), full || facetOpen() ? '' : 'The next facet will not seat until you have weathered ' + STORMS[S.storm].n + '. See the Watch tab.');
   }
@@ -536,7 +549,7 @@ function render(){
       show($('b-watch'), true); set($('b-watch'), S.fight ? 'Stand down' : S.lit ? (fury < st.f ? 'Resume the watch' : 'Stand watch') + ' (lamp burns oil three times as fast)' : 'Light the lamp before you stand watch'); able($('b-watch'), S.fight || S.lit);
       show($('a-bell'), S.fight);
     }
-    if (dirty) STORMS.forEach((s, i) => { const v = V.keeps[i], own = K(i + 1); cls(v.d, 'no', !own); set(v.a, own ? s.k : 'Unknown'); set(v.b, own ? s.e : 'Weather ' + s.n + '.'); });
+    if (dirty){ let nextShown = false, hidden = 0; STORMS.forEach((s, i) => { const v = V.keeps[i], own = K(i + 1), next = !own && !nextShown; if (next) nextShown = true; show(v.d, own || next); if (!own && !next) hidden++; cls(v.d, 'no', !own); set(v.a, own ? s.k : 'Next keepsake'); set(v.b, own ? s.e : 'Weather ' + s.n + '.'); }); set($('keepmore'), hidden ? hidden + ' more lie further out.' : ''); }
   }
   dirty = false;
 }
