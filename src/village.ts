@@ -34,11 +34,15 @@ export const kept = (s: State): Person[] => s.people.filter(p => p.kept !== null
 /** Whether the rule about counting is holding the lamp down. */
 export const heldLow = (s: State): boolean => s.rules.includes('count') && strength(s, 'counter') === 0;
 
+/** Whether the ship in sight is being brought in. Once she has started, the light holds until she lands or passes. */
+export const comingIn = (s: State): boolean =>
+  s.ship !== null && s.ship.answered && (s.ship.guided > 0 || deal(s, s.ship.crew).ready);
+
 /** What the lamp is really doing, after a ship's call and the standing rules. */
 export function burning(s: State): Lamp {
   if (s.lamp === 'banked') return 'banked';
   if (heldLow(s)) return 'low';
-  return s.lamp === 'low' && s.ship?.answered && deal(s, s.ship.crew).ready ? 'bright' : s.lamp;
+  return s.lamp === 'low' && comingIn(s) ? 'bright' : s.lamp;
 }
 
 export const oilBurn = (s: State, at: Burn): number =>
@@ -99,9 +103,9 @@ export function deal(s: State, crew: Crew): { give: number; take: number; ready:
   return { give: Math.round(info.pays * cap(s, info.gives) * bonus), take, ready: s.stock[info.wants] >= take };
 }
 
-/** Who a hiring crew wants: whoever is best at the job, then whoever is doing it, then anyone. */
+/** Who a hiring crew wants: whoever is best at the job, then whoever is doing it, then anyone. Between equals, not someone who was kept. */
 export function hireChoice(s: State, job: Job): Person | undefined {
-  const fit = (p: Person): number => (p.kept?.skill === job ? 2 : 0) + (p.job === job ? 1 : 0);
+  const fit = (p: Person): number => (p.kept?.skill === job ? 4 : 0) + (p.job === job ? 2 : 0) + (p.kept ? 0 : 1);
   return [...s.people].sort((a, b) => fit(b) - fit(a))[0];
 }
 export const hiresNow = (s: State, crew: Crew): Job | null => (s.night >= TUNING.hireNight ? CREW_INFO[crew].hires : null);

@@ -13,6 +13,12 @@ A reviewer who had not seen the build found these. Each was fixed in the rule it
 - A rule was one careless tap away. It now takes two.
 - Conditions moved out of the tables into `src/moments.ts`, so they can use the same helpers as everything else.
 
+## 2026-12-29: After the second review
+
+- Once a ship has started in, the lamp holds bright until she lands or passes. It used to flicker when the light burned the oil she wanted.
+- She can be turned away at any point.
+- Every step that cannot be taken back (a rule, starting over) goes through one ask-twice helper that forgets after four seconds.
+
 ## 2026-12-29: The figures were set by playing, not by feel alone
 
 Simulated players (in `test/players.ts`) played all five nights with the first set of figures, and every split of people gave nearly the same result. Four changes made choices count.

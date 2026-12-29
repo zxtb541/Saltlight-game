@@ -5,7 +5,7 @@ import { isOver, keep, startNight } from '../engine';
 import { JOBS, type NightRecord, type State, type Work } from '../types';
 import { habitsFrom, keepCost, kept, working } from '../village';
 import { clock, list } from '../words';
-import { attr, button, h, show, text, type Do, type View } from './dom';
+import { attr, button, h, restartButton, show, text, type Do, type View } from './dom';
 
 const HINTS: Record<FirstKind, string> = {
   light: 'other ways to burn the lamp', people: 'more people here at once', works: 'things nobody has built yet',
@@ -51,7 +51,7 @@ export function tideScreen(act: Do, restart: () => void): View {
   const legend = h('p', 'note legend', ...JOBS.map(j => h('span', '', h('i', j), JOB_INFO[j].name)));
   const over = h('section', 'over', h('h2', '', 'How the people were split'), nights, legend);
   const go = button('primary go', () => act(startNight));
-  const again = button('', restart, 'Start again from the first night');
+  const again = restartButton('', restart);
   const page = h('div', 'inner', title, lead, found, hint, over,
       h('section', 'keeping', h('div', 'head', h('h2', '', 'Who to keep'), salt), keepNote, ...keepRows.map(r => r.el), keepers),
       tomorrow, again);

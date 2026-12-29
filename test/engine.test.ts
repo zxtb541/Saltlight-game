@@ -6,7 +6,7 @@ import {
 } from '../src/engine';
 import { PANELS, STOCKS, type Game, type Job, type Panel, type State } from '../src/types';
 import { burning, cap, clarity, deal, flows, hungry, idle, keepCost, room, tideHeight, workCost, working } from '../src/village';
-import { amount, workNeeds } from '../src/words';
+import { amount, hireLine, workNeeds } from '../src/words';
 
 /** A game part-way through a night, with whatever the test needs. */
 function at(night: number, change: Partial<State> = {}, jobs: Job[] = [], panels: readonly Panel[] = PANELS): Game {
@@ -228,6 +228,25 @@ describe('ships', () => {
     if (first) first.kept = { name: 'Mara', skill: 'presser' };
     run(g, 6);
     expect(g.state.log[0]).toContain('Mara left');
+  });
+
+  it('leave the kept people alone when nobody is good at the job', () => {
+    const g = inSight('sovereign', 5, ['fisher', 'gatherer', 'gatherer'], true);
+    const first = g.state.people[0];
+    if (first) first.kept = { name: 'Mara', skill: 'fisher' };
+    g.state.knownHirers.push('sovereign');
+    expect(hireLine(g.state, 'sovereign')).toBe('She will leave with someone');
+    run(g, 6);
+    expect(g.state.tonight.hired).toBe(1);
+    expect(g.state.people.some(p => p.kept?.name === 'Mara')).toBe(true);
+  });
+
+  it('hold the light once a ship has started in, even if it burns what she wants', () => {
+    const g = at(5, { built: ['jetty'], arrival: 0, stock: { oil: 6.5, timber: 0, food: 40 }, ship: { crew: 'albion', patience: 26, guided: 0, answered: true } });
+    setLamp(g, 'low');
+    const seen: string[] = [];
+    for (let i = 0; i < 40; i++) { step(g, 0.1); seen.push(burning(g.state)); }
+    expect(new Set(seen)).toEqual(new Set(['bright']));
   });
 
   it('do not come in, or take anyone, when the village cannot trade', () => {

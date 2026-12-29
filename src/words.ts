@@ -1,7 +1,7 @@
 /** How quantities read. Exact figures are earned by putting people to counting. */
 import { BURNS, CREW_INFO, JOB_INFO, STOCK_NAMES, TUNING, WORK_INFO } from './content';
 import { STOCKS, WORKS, type Amounts, type Crew, type State, type Stock, type Work } from './types';
-import { builtCount, burning, cap, clarity, costKey, deal, flows, hiresNow, lacking, net, outgrown, shows, tideHeight, workCost } from './village';
+import { builtCount, burning, cap, clarity, costKey, deal, flows, hireChoice, hiresNow, lacking, net, outgrown, shows, tideHeight, workCost } from './village';
 
 const whole = (n: number): string => String(Math.floor(n + 1e-6));
 export const lower = (stock: Stock): string => STOCK_NAMES[stock].toLowerCase();
@@ -93,7 +93,9 @@ export function dealLine(s: State, crew: Crew): string {
 export function hireLine(s: State, crew: Crew): string | null {
   const job = hiresNow(s, crew);
   if (!job) return null;
-  return s.knownHirers.includes(crew) ? `She will leave with a ${JOB_INFO[job].one}` : 'She pays well. She looks short of hands';
+  if (!s.knownHirers.includes(crew)) return 'She pays well. She looks short of hands';
+  const leaver = hireChoice(s, job);
+  return leaver ? `She will leave with ${leaver.kept?.name ?? (leaver.job === job ? `a ${JOB_INFO[job].one}` : 'someone')}` : null;
 }
 
 /** What the counters can tell so far, and what one more would add. */

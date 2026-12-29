@@ -5,7 +5,7 @@ import type { Prefs } from '../save';
 import { LAMPS, type Cue, type Lamp, type State, type Stock } from '../types';
 import { burning, heldLow, shows, tideHeight } from '../village';
 import { tideLine } from '../words';
-import { attr, button, flag, h, pulse, show, text, type Do, type View } from './dom';
+import { attr, button, flag, h, pulse, restartButton, show, text, type Do, type View } from './dom';
 import { scene } from './scene';
 import { lampList, rulesPanel, shipCard } from './sea';
 import { tideScreen } from './tide';
@@ -58,16 +58,10 @@ function settings(a: Actions): { el: HTMLElement; toggle: () => void } {
     text(state, a.prefs[key] ? 'On' : 'Off');
     return el;
   });
-  const sure = h('span', '', 'Start again from the first night');
-  let asked = false;
-  const again = button('setting', () => {
-    if (asked) { toggle(); a.restart(); return; }
-    asked = true;
-    text(sure, 'This clears your nights. Tap again to start over');
-  }, sure);
+  const again = restartButton('setting', () => { toggle(); a.restart(); });
   const el = h('div', 'sheet', h('div', 'panel', h('h2', '', 'Settings'), ...switches, again, button('primary', () => toggle(), 'Done')));
   el.hidden = true;
-  const toggle = (): void => { asked = false; text(sure, 'Start again from the first night'); el.hidden = !el.hidden; };
+  const toggle = (): void => { el.hidden = !el.hidden; };
   return { el, toggle };
 }
 

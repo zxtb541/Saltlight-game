@@ -19,6 +19,25 @@ export function button(name: string, onTap: () => void, ...children: (Node | str
   return el;
 }
 
+/** For steps that cannot be taken back: the first tap asks, and a second one soon after goes ahead. */
+export function askTwice(ask: (asking: boolean) => void, go: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const settle = (): void => { if (timer !== null) clearTimeout(timer); timer = null; ask(false); };
+  return () => {
+    if (timer !== null) { settle(); go(); return; }
+    timer = setTimeout(settle, 4000);
+    ask(true);
+  };
+}
+
+/** Starting over clears every night, wherever it is offered. */
+export function restartButton(name: string, restart: () => void): HTMLButtonElement {
+  const label = h('span', '');
+  const ask = (asking: boolean): void => text(label, asking ? 'This clears every night. Tap again to do it' : 'Start again from the first night');
+  ask(false);
+  return button(name, askTwice(ask, restart), label);
+}
+
 export function text(el: Element, value: string): void {
   if (el.textContent !== value) el.textContent = value;
 }
