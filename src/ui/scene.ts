@@ -6,10 +6,10 @@ import { attr, h, type View } from './dom';
 
 const PLOTS = Array.from({ length: 6 }, (_, i) => ({ x: 14 + (i % 3) * 124, y: i < 3 ? 104 : 128 }));
 
-const plots = PLOTS.map(({ x, y }) => `<g class="plot" transform="translate(${x} ${y})">
+const plots = PLOTS.map(({ x, y }) => `<g class="patch" transform="translate(${x} ${y})">
   <path d="M6 0h102l8 15H-2z" class="soil"/>
   <g class="weeds" stroke="#3d4431" stroke-width="1.5" fill="none"><path d="M18 12q-3-6-6-7M18 12q1-7 4-9M52 13q-2-6-5-8M52 13q2-7 5-8M88 12q-3-7-6-7M88 12q1-6 5-8"/></g>
-  ${Array.from({ length: TUNING.strips }, (_, n) => `<rect class="strip" x="${6 + n * 26}" y="1" width="23" height="12" rx="1.5" visibility="hidden"/>`).join('')}
+  ${Array.from({ length: TUNING.plots }, (_, n) => `<rect class="strip" x="${6 + n * 26}" y="1" width="23" height="12" rx="1.5" visibility="hidden"/>`).join('')}
 </g>`).join('');
 
 const cow = (x: number): string => `<g class="cow" transform="translate(${x} 88)" visibility="hidden"><path d="M0 0h13v6h-2v4h-2v-4H4v4H2V6H0z" fill="#a98f72"/><path d="M12-2h5v5h-5z" fill="#8a7259"/></g>`;
@@ -23,7 +23,8 @@ const ART = `
 <g class="mill"><path d="M312 92V60h32v32z" class="wall"/><path d="M307 62l21-17 21 17z" class="roof"/><rect x="323" y="68" width="8" height="8" class="window"/>
 <g transform="translate(306 80)"><g class="wheel" fill="none" stroke="#7a6a4c" stroke-width="2"><circle r="13"/><path d="M-13 0h26M0-13v26M-9-9l18 18M9-9l-18 18"/></g></g></g>
 ${[204, 226, 248].map(cow).join('')}
-${plots}`;
+${plots}
+<g class="rig" visibility="hidden"><g transform="translate(0 107)"><path d="M2 2h9v-7h7v7h9v7H2z" fill="#a4502f"/><path d="M22 2v-5h2v5z" fill="#2b2a21"/><circle cx="8" cy="8" r="6" fill="#1b1d15" stroke="#6b5c42"/><circle cx="24" cy="10" r="4" fill="#1b1d15" stroke="#6b5c42"/></g></g>`;
 
 const mix = (from: number[], to: number[], at: number): string =>
   `rgb(${from.map((c, i) => Math.round(c + ((to[i] ?? c) - c) * at)).join(' ')})`;
@@ -39,8 +40,9 @@ export function scene(): View {
   el.innerHTML = `<svg viewBox="0 0 390 146" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${ART}</svg>`;
   const all = (sel: string): Element[] => [...el.querySelectorAll(sel)];
   const cows = all('.cow');
-  const fields = all('.plot').map(p => ({ el: p, strips: [...p.querySelectorAll('.strip')] }));
+  const fields = all('.patch').map(p => ({ el: p, strips: [...p.querySelectorAll('.strip')] }));
   const cls = (sel: string, name: string): ((on: boolean) => void) => { const e = all(sel)[0]; return on => { if (e) attr(e, 'class', on ? `${name} mended` : name); }; };
+  const tractor = all('.rig')[0];
   const barn = cls('.barn', 'barn'), mill = cls('.mill', 'mill');
 
   return {
@@ -49,12 +51,16 @@ export function scene(): View {
       barn(has(s, 'barn'));
       mill(has(s, 'mill'));
       attr(el, 'data-turning', String(has(s, 'mill') && s.grinding));
+      if (tractor) {
+        attr(tractor, 'visibility', has(s, 'tractor') ? 'visible' : 'hidden');
+        attr(tractor, 'transform', `translate(${(s.tractor * 430 - 34).toFixed(1)} 0)`);
+      }
       cows.forEach((e, i) => attr(e, 'visibility', i < s.cows ? 'visible' : 'hidden'));
       fields.forEach((plot, i) => {
         const f = s.fields[i];
-        attr(plot.el, 'class', !f ? 'plot wild' : f.crop === 'rest' ? 'plot resting' : 'plot');
+        attr(plot.el, 'class', !f ? 'patch wild' : f.crop === 'rest' ? 'patch resting' : 'patch');
         plot.strips.forEach((e, n) => {
-          const x = f?.strips[n] ?? null;
+          const x = f?.plots[n] ?? null;
           attr(e, 'visibility', x ? 'visible' : 'hidden');
           if (!x) return;
           // Whole steps, so a strip is only redrawn when it looks different.

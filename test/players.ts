@@ -1,5 +1,5 @@
 /** Simulated players. They only use the same actions a real player has. */
-import { cropsOpen, handWork, leaveOut, newGame, setCrop, setGiving, step, takeOn } from '../src/engine';
+import { cropsOpen, grindSome, leaveOut, moveField, newGame, setGiving, step, takeOn, workPlot } from '../src/engine';
 import { cost, count, has, short, toLeaveOut, waiting } from '../src/farm';
 import type { Crop, Game, Project, Run, State } from '../src/types';
 
@@ -41,13 +41,25 @@ function look(g: Game, p: Player, beats: Beat[]): void {
   for (const crop of ['hay', 'rest'] as const) {
     if (!open.includes(crop)) continue;
     const want = plan[crop] ?? 0;
-    for (let i = s.fields.length - 1; i >= 0 && count(s, crop) < want; i--) if (s.fields[i]?.crop === 'wheat' && !s.fields[i]?.uncounted) setCrop(g, i, crop);
-    for (let i = 0; i < s.fields.length && count(s, crop) > want; i++) if (s.fields[i]?.crop === crop) setCrop(g, i, 'wheat');
+    while (count(s, crop) < want && count(s, 'wheat') > 0) moveField(g, 'wheat', crop);
+    while (count(s, crop) > want) moveField(g, crop, 'wheat');
   }
   if (s.visit) {
     if (p.leavesOut && toLeaveOut(s)) { leaveOut(g); note('leaves a field out'); }
     if (s.visit && !s.visit.giving) setGiving(g, true);
   }
+}
+
+/** Seconds between taps. */
+const TAP = 0.35;
+/** Cuts something ripe if there is any, or plants something bare. */
+function tapOne(g: Game): boolean {
+  for (const ripe of [true, false]) {
+    for (const [i, f] of g.state.fields.entries()) {
+      for (const [n, x] of f.plots.entries()) if ((ripe ? x?.at === 1 : x === null) && workPlot(g, i, n)) return true;
+    }
+  }
+  return false;
 }
 
 export interface Played { game: Game; beats: Beat[]; seconds: number }
@@ -56,12 +68,13 @@ export function play(p: Player, run: Run, limit = 7200): Played {
   const game = newGame(run);
   const beats: Beat[] = [];
   let next = 0;
+  let tap = 0;
   let seen: Project[] = [];
   while (game.state.phase === 'play' && game.state.time < limit) {
     const s = game.state;
     if (s.time % 10 < p.hands * 10) {
-      const wantBread = has(s, 'grind') && !has(s, 'mill') && s.stock.grain >= 25;
-      if (!(wantBread && handWork(game, 'grind'))) handWork(game, 'fields');
+      if (s.stock.grain >= s.fields.length * 20) grindSome(game);
+      if (s.time >= tap && tapOne(game)) tap = s.time + TAP;
     }
     if (s.time >= next) { look(game, p, beats); next = s.time + p.every; }
     const visit = s.visit;

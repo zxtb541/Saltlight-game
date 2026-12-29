@@ -1,5 +1,5 @@
 import './style.css';
-import { handWork, newGame, step, type HandWork } from './engine';
+import { grindSome, newGame, step } from './engine';
 import { Feel } from './feel';
 import { loadGame, loadPrefs, saveGame, savePrefs } from './save';
 import type { Game } from './types';
@@ -14,8 +14,8 @@ const feel = new Feel(loadPrefs());
 const saved = loadGame();
 let game: Game = saved ? { state: saved, cues: [] } : newGame();
 
-/** The hand work the player is asking for. Holding keeps going, and a tap while busy waits its turn. */
-let wanted: { work: HandWork; held: boolean; done: boolean } | null = null;
+/** Someone is at the hand mill. Holding keeps going, and a tap while it is still turning waits its turn. */
+let wanted: { held: boolean; done: boolean } | null = null;
 
 function draw(): void {
   const cues = game.cues.splice(0);
@@ -24,7 +24,7 @@ function draw(): void {
   if (cues.length > 0) app.react(cues);
 }
 function useHands(): void {
-  if (!wanted || !handWork(game, wanted.work)) return;
+  if (!wanted || !grindSome(game)) return;
   if (wanted.held) wanted.done = true;
   else wanted = null;
 }
@@ -32,13 +32,14 @@ function useHands(): void {
 const app: App = mount(root, {
   prefs: feel.prefs,
   act(action) { action(game); draw(); },
-  want(work, held) {
+  miss() { feel.play('tap'); },
+  grind(held) {
     if (held) {
-      wanted = { work, held, done: false };
+      wanted = { held, done: false };
       useHands();
       if (!wanted.done) feel.play('tap');
       draw();
-    } else if (wanted?.work === work) {
+    } else if (wanted) {
       if (wanted.done) wanted = null;
       else wanted.held = false;
     }
@@ -74,8 +75,8 @@ window.addEventListener('pageshow', comeBack);
 for (const touch of ['pointerdown', 'pointerup'] as const) document.addEventListener(touch, () => feel.wake(), { capture: true });
 // iPhones only show pressed buttons when something listens for touches.
 document.addEventListener('touchstart', () => undefined, { passive: true });
-// Every button answers a tap. The hand buttons answer sooner, when the finger goes down.
-document.addEventListener('click', e => { if (e.target instanceof Element && e.target.closest('button:not(.hand)')) feel.play('tap'); }, { capture: true });
+// Every button answers a tap. The hand mill and the plots answer sooner, when the finger goes down.
+document.addEventListener('click', e => { if (e.target instanceof Element && e.target.closest('button:not(.hand, .plot)')) feel.play('tap'); }, { capture: true });
 
 draw();
 requestAnimationFrame(frame);

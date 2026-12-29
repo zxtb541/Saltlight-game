@@ -1,6 +1,6 @@
 /** How quantities read. They stay vague until there is a reason to count. */
 import { STOCK_NAMES } from './content';
-import { cost, exact, hayMade, hayWanted, short, spareShare, takenShare, yieldOf } from './farm';
+import { cost, count, exact, hayMade, hayPerField, hayWanted, short, spareShare, takenShare, yieldOf } from './farm';
 import { STOCKS, type Field, type Project, type State, type Stock } from './types';
 
 export const whole = (n: number): string => Math.floor(n + 1e-6).toLocaleString('en-US');
@@ -25,12 +25,20 @@ export function needs(s: State, p: Project): string {
 }
 
 const inTen = (share: number): string => (share * 10).toFixed(1).replace(/\.0$/, '');
+const cowsSay = (n: number): string => (n === 1 ? 'One cow eats' : `${n === 2 ? 'Two' : 'Three'} cows eat`);
+/** What the herd costs, counted in fields. */
+export const herdLine = (s: State): string => `${cowsSay(s.cows)} what ${inTen(hayWanted(s) / hayPerField(s) / 10)} fields of hay can grow.`;
+export function hayLine(s: State): string {
+  if (count(s, 'hay') === 0) return s.stock.hay > 0 ? 'Living off what is in the loft' : 'No hay, so no milk';
+  return hayWanted(s) > hayMade(s) + 0.01 ? 'They would eat more and give more' : 'Enough, and some to spare';
+}
 /** Sets what he takes beside what the farm can part with, which is the whole problem. */
 export const balance = (s: State): string =>
   `He takes ${inTen(takenShare(s))} of every 10 you bring in. You can spare ${inTen(spareShare(s))} and still plant again.`;
 
 export function fieldLine(s: State, f: Field): string {
-  if (f.crop === 'rest') return 'Getting better';
+  if (f.uncounted) return '';
+  if (f.crop === 'rest') return '';
   if (f.crop === 'hay') return s.stock.hay < 5 && hayWanted(s) > hayMade(s) + 0.01 ? 'Not enough' : 'For the cows';
   return exact(s) ? `${yieldOf(s).toFixed(2)} for 1` : '';
 }

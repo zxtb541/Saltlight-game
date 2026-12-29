@@ -2,16 +2,17 @@
 import type { Amounts, Crop, Project, Run, Stock } from './types';
 
 export const TUNING = {
-  strips: 4,
-  /** Seeds in one strip, and in one handful. */
+  /** Plots in a field. */
+  plots: 4,
+  /** Seeds in one plot, and in one turn of the hand mill. */
   handful: 5,
-  startGrain: { 1: 10, 2: 20 } satisfies Record<Run, number>,
-  growSeconds: 12,
+  startGrain: { 1: 20, 2: 30 } satisfies Record<Run, number>,
+  growSeconds: 10,
+  /** Between one pass of the tractor and the next. Crops that ripen in between wait for it, so hands still beat it. */
+  passSeconds: 6,
   /** Everything on the farm runs faster the second time through. */
   pace: { 1: 1, 2: 1.7 } satisfies Record<Run, number>,
   handSeconds: 1.3,
-  /** Seconds of growth that one turn of work in the fields adds to every strip. */
-  tendSeconds: 0.35,
   yieldTired: 1.3,
   yieldRested: 1.6,
   yieldManure: 0.25,
@@ -22,7 +23,7 @@ export const TUNING = {
   cowCovers: 2,
   /** Seconds for the land to go from rested to tired, or back. */
   tireSeconds: 60,
-  hayPerStrip: 3.5,
+  hayPerPlot: 3.5,
   /** The most hay a cow gets through in a second, and the milk that each bit of hay makes. */
   cowEats: 0.8,
   milkPerHay: 0.55,
@@ -34,7 +35,7 @@ export const TUNING = {
   /** How long he sits at an unpayable bill before the run stops there. */
   stuckSeconds: 40,
   /** He leaves them alone for at least this long. */
-  quietSeconds: 75,
+  quietSeconds: 60,
   /** How long the good spell lasts before a dry summer. */
   drySeconds: 150,
   /** The last bill of a run comes after this long, even if there is little to count. */
@@ -52,19 +53,20 @@ export interface ProjectInfo { run: Run; cost: Amounts; field?: true; cow?: true
 export const PROJECT_INFO: Record<Project, ProjectInfo> = {
   grind:   { run: 1, cost: { grain: 10 } },
   field2:  { run: 1, cost: { bread: 20 }, field: true },
-  seed:    { run: 1, cost: { grain: 30 } },
-  mill:    { run: 1, cost: { bread: 75 } },
+  mill:    { run: 1, cost: { bread: 60 } },
+  tractor: { run: 1, cost: { bread: 60 } },
   barn:    { run: 1, cost: { bread: 60 } },
+  drill:   { run: 1, cost: { bread: 50 } },
   cow1:    { run: 1, cost: { bread: 90 }, cow: true },
   field3:  { run: 1, cost: { bread: 120 }, field: true },
   cow2:    { run: 1, cost: { bread: 60, milk: 30 }, cow: true },
-  field4:  { run: 1, cost: { bread: 180, milk: 240 }, field: true },
+  field4:  { run: 1, cost: { bread: 180, milk: 200 }, field: true },
   rest:    { run: 2, cost: { bread: 60 } },
   manure:  { run: 2, cost: { bread: 50, milk: 25 } },
   sundays: { run: 2, cost: {} },
   field5:  { run: 2, cost: { bread: 240, milk: 140 }, field: true },
   cow3:    { run: 2, cost: { bread: 80, milk: 50 }, cow: true },
-  field6:  { run: 2, cost: { bread: 600, milk: 380 }, field: true }
+  field6:  { run: 2, cost: { bread: 580, milk: 460 }, field: true }
 };
 
 export interface VisitInfo {
@@ -80,6 +82,6 @@ export interface VisitInfo {
   wall?: true;
 }
 export const VISITS: Record<Run, VisitInfo[]> = {
-  1: [{ after: 400, share: 0.1 }, { after: 600, share: 0.2 }, { after: 700, share: 0.3 }, { after: 1000, share: 0.5, open: true, wall: true }],
+  1: [{ after: 400, share: 0.1 }, { after: 450, share: 0.2 }, { after: 700, share: 0.3 }, { after: 1250, share: 0.5, open: true, wall: true }],
   2: [{ after: 400, share: 0.3 }, { after: 800, share: 0.5, open: true }, { after: 2700, share: 0.5, dry: true, open: true, wall: true }]
 };

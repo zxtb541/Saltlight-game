@@ -2,17 +2,17 @@
 import { LINES } from '#lines';
 import { PROJECT_INFO, TUNING } from './content';
 import {
-  CROSSES_MIND, cost, counted, growSeconds, has, hayWanted, isDry, nextVisit, owed, restGoal, short, spare, speed, toLeaveOut, yieldOf
+  CROSSES_MIND, canSow, cost, counted, growSeconds, has, hayWanted, isDry, nextVisit, owed, passSeconds, restGoal, short, spare, speed, toLeaveOut, yieldOf
 } from './farm';
 import { CROPS, PROJECTS, STOCKS, type Crop, type Cue, type Field, type Game, type Project, type Run, type State } from './types';
 
-const newField = (): Field => ({ crop: 'wheat', strips: Array.from({ length: TUNING.strips }, () => null), tally: 0, uncounted: false });
+const newField = (): Field => ({ crop: 'wheat', plots: Array.from({ length: TUNING.plots }, () => null), tally: 0, uncounted: false });
 
 function newState(run: Run): State {
   return {
-    version: 3, run, phase: 'play', time: 0,
+    version: 4, run, phase: 'play', time: 0,
     stock: { grain: TUNING.startGrain[run], flour: 0, bread: 0, hay: 0, milk: 0 },
-    fields: [newField()], cows: 0, strength: 1, grinding: true, busy: 0, sown: 0,
+    fields: [newField()], cows: 0, strength: 1, grinding: true, busy: 0, tractor: 0, sown: 0,
     offered: [], done: [], settled: 0, visit: null, season: 0,
     said: [], log: [LINES.opening[run]], unsaid: [], hush: readTime(LINES.opening[run])
   };
@@ -39,29 +39,50 @@ function speak(s: State, dt: number): void {
   s.hush = readTime(line);
 }
 
-/** Puts one handful in the ground, if there is a bare wheat strip and seed for it. */
-function sowOne(s: State, field: Field): boolean {
-  const bare = field.crop === 'wheat' ? field.strips.indexOf(null) : -1;
-  if (bare < 0 || s.stock.grain < TUNING.handful) return false;
-  s.stock.grain -= TUNING.handful;
-  field.strips[bare] = { crop: 'wheat', at: 0 };
+/** Puts one handful in the ground, if the plot is bare and there is seed for it. */
+function sow(s: State, f: Field, plot: number): boolean {
+  if (f.crop !== 'wheat' || f.plots[plot] !== null) return false;
+  if (!canSow(s)) return false;
+  // Short of a whole handful, this is the last one he could find. It costs nothing, so the farm never stops for good.
+  if (s.stock.grain >= TUNING.handful) s.stock.grain -= TUNING.handful;
+  f.plots[plot] = { crop: 'wheat', at: 0 };
   s.sown++;
   return true;
 }
+/** Brings in what one plot has grown. Hay comes up again by itself. */
+function reap(s: State, f: Field, plot: number): boolean {
+  const ripe = f.plots[plot];
+  if (!ripe || ripe.at < 1) return false;
+  f.plots[plot] = null;
+  if (ripe.crop === 'hay') s.stock.hay += TUNING.hayPerPlot;
+  else {
+    const grain = TUNING.handful * yieldOf(s);
+    s.stock.grain += grain;
+    f.tally += grain;
+    sayOnce(s, 'harvest', LINES.firstHarvest[s.run]);
+  }
+  return true;
+}
 
-export type HandWork = 'fields' | 'grind';
-
-/** One turn of hand work. Returns whether anything was done. */
-export function handWork(g: Game, work: HandWork): boolean {
+/** What a tap on a plot does: cuts it if it is ripe, plants it if it is bare. With the drill on, a cut plot is planted again at once. */
+export function workPlot(g: Game, field: number, plot: number): boolean {
   const s = g.state;
-  if (s.phase === 'end' || s.busy > 0) return false;
-  if (work === 'grind') {
-    const n = Math.min(TUNING.handful, s.stock.grain);
-    if (!has(s, 'grind') || has(s, 'mill') || n < 1) return false;
-    s.stock.grain -= n;
-    s.stock.flour += n;
-  } else if (has(s, 'seed')) growAll(g, TUNING.tendSeconds);
-  else if (!s.fields.some(f => sowOne(s, f))) return false;
+  const f = s.fields[field];
+  if (!f || s.phase === 'end') return false;
+  const cut = reap(s, f, plot);
+  const sown = (!cut || has(s, 'drill')) && sow(s, f, plot);
+  if (!cut && !sown) return false;
+  cue(g, cut ? 'reap' : 'plant');
+  return true;
+}
+
+/** One turn of the hand mill. Returns whether anything was ground. */
+export function grindSome(g: Game): boolean {
+  const s = g.state;
+  const n = Math.min(TUNING.handful, s.stock.grain);
+  if (s.phase === 'end' || s.busy > 0 || !has(s, 'grind') || has(s, 'mill') || n < 1) return false;
+  s.stock.grain -= n;
+  s.stock.flour += n;
   s.busy = TUNING.handSeconds;
   cue(g, 'hand');
   return true;
@@ -70,13 +91,21 @@ export function handWork(g: Game, work: HandWork): boolean {
 export const cropsOpen = (s: State): Crop[] =>
   CROPS.filter(c => c === 'wheat' || (c === 'hay' ? has(s, 'cow1') : has(s, 'rest')));
 
-/** Changes what a field is planted with next. Wheat in the ground ripens first, so nothing is lost by changing. */
+/** Changes what a field is planted with next. Wheat in the ground ripens first and ripe hay is brought in, so little is lost by changing. */
 export function setCrop(g: Game, index: number, crop: Crop): void {
   const s = g.state;
   const f = s.fields[index];
   if (!f || f.crop === crop || !cropsOpen(s).includes(crop)) return;
+  f.plots.forEach((x, i) => { if (x?.crop === 'hay') reap(s, f, i); });
   f.crop = crop;
-  f.strips = f.strips.map(x => (x?.crop === 'wheat' ? x : null));
+  f.plots = f.plots.map(x => (x?.crop === 'wheat' ? x : null));
+}
+
+/** Moves one field from one crop to another. A field left out of the count goes last, so it keeps its wheat. */
+export function moveField(g: Game, from: Crop, to: Crop): void {
+  const found = g.state.fields.map((f, i) => ({ f, i })).filter(x => x.f.crop === from);
+  const pick = found.filter(x => !x.f.uncounted).pop() ?? found.pop();
+  if (pick) setCrop(g, pick.i, to);
 }
 
 export function takeOn(g: Game, p: Project): void {
@@ -152,35 +181,31 @@ export function startAgain(g: Game): void {
   cue(g, 'again');
 }
 
-function growAll(g: Game, seconds: number): void {
-  const s = g.state;
-  // He can always find one more handful, so the farm never stops for good. It goes straight into the ground.
-  if (s.stock.grain < TUNING.handful && !s.fields.some(f => f.strips.some(x => x?.crop === 'wheat'))) {
-    const field = s.fields.find(f => f.crop === 'wheat');
-    if (field) field.strips[0] = { crop: 'wheat', at: 0 };
+function grow(s: State, seconds: number): void {
+  const share = seconds / growSeconds(s);
+  for (const f of s.fields) {
+    f.plots = f.plots.map(x => {
+      if (x) return { ...x, at: Math.min(1, x.at + share) };
+      return f.crop === 'hay' ? { crop: 'hay', at: 0 } : null;
+    });
   }
-  let brought = 0;
-  for (const f of s.fields) brought += grow(s, f, seconds / growSeconds(s));
-  if (brought === 0) return;
-  cue(g, 'harvest');
-  sayOnce(s, 'harvest', LINES.firstHarvest[s.run]);
 }
 
-/** Moves one field on by a share of a full crop, and returns the grain it brought in. */
-function grow(s: State, f: Field, share: number): number {
-  let brought = 0;
-  f.strips = f.strips.map(x => {
-    if (!x) return f.crop === 'hay' ? { crop: 'hay', at: 0 } : null;
-    const at = x.at + share;
-    if (at < 1) return { ...x, at };
-    if (x.crop === 'hay') { s.stock.hay += TUNING.hayPerStrip; return { ...x, at: at - 1 }; }
-    brought += TUNING.handful * yieldOf(s);
-    return null;
-  });
-  s.stock.grain += brought;
-  f.tally += brought;
-  if (has(s, 'seed')) while (sowOne(s, f)) { /* seed is kept back for every bare strip */ }
-  return brought;
+/** The tractor goes round on its own clock. Each pass cuts what is ripe, and with the drill on it also plants what is bare. */
+function drive(g: Game, dt: number): void {
+  const s = g.state;
+  if (!has(s, 'tractor')) return;
+  s.tractor += dt / passSeconds(s);
+  if (s.tractor < 1) return;
+  s.tractor -= 1;
+  let worked = 0;
+  for (const f of s.fields) {
+    for (let i = 0; i < f.plots.length; i++) {
+      if (reap(s, f, i)) worked++;
+      if (has(s, 'drill') && sow(s, f, i)) worked++;
+    }
+  }
+  if (worked > 0) cue(g, 'pass');
 }
 
 export function step(g: Game, dt: number): void {
@@ -194,7 +219,8 @@ export function step(g: Game, dt: number): void {
   const drift = dt / TUNING.tireSeconds;
   s.strength = goal > s.strength ? Math.min(goal, s.strength + drift) : Math.max(goal, s.strength - drift);
 
-  growAll(g, dt);
+  grow(s, dt);
+  drive(g, dt);
   pay(g);
 
   const pace = speed(s) * dt;
@@ -232,7 +258,7 @@ function aside(s: State): void {
 function collector(g: Game, dt: number): void {
   const s = g.state;
   const info = nextVisit(s);
-  if (!info || !has(s, 'mill')) return;
+  if (!info || !has(s, 'drill')) return;
   s.season += dt;
   if (isDry(s)) sayOnce(s, 'dry', LINES.dry);
   if (!s.visit) {

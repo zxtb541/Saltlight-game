@@ -2,6 +2,17 @@
 
 Newest first. Each entry says what changed, why, and what was rejected.
 
+## 2026-12-29: Fields are plots you tap
+
+Zenon played the farm. The core loop is fine; these are the changes that were asked for.
+
+- **Every field shows its plots.** A tap plants a bare one, and a tap on a ripe one cuts it. A finger drawn across several does them all. This replaces the "Plant a handful" and "Work the fields" buttons.
+- **Ripe crops wait until they are cut.** The wait is the growing, so plots have no cooldown of their own. The hand mill is the only button with one, so no other button can show it.
+- **A tractor harvests, and a seed drill behind it plants.** It is one machine on one clock with two things to get for it. Rejected: a second machine with a clock of its own, which would be one more thing to watch and nothing more to decide.
+- **Hands still beat the tractor,** because ripe crops wait for its next pass. Once the drill is on, one tap cuts and plants, so tapping always helps and is never needed.
+- **The cows have their own page.** It says how many fields the herd eats and can turn a field to hay or back, so the trade is made where its price shows.
+- **The collector first comes after the drill,** not after the mill, so nobody is asked for grain while still planting by hand.
+
 ## 2026-12-29: After two fresh reviews of the farm
 
 - **Every line stays up long enough to read.** New ones wait their turn, and everything said so far opens with a tap.
@@ -22,7 +33,7 @@ Zenon played the lamp prototype and found the first loop unclear, and the limits
 - **Small bills are fixed when he comes.** While they also grew, paying three in ten took over ten minutes and felt like a leak.
 - **He never takes anything himself,** and nothing built is ever lost. While he waits, one switch sends him whatever the farm can spare, ahead of the mill.
 - **Rest works across the whole farm:** one resting field keeps three wheat fields strong. Rejected: each field tiring by itself, which means a chore every minute and no new decision.
-- **Fields sow themselves once seed is set aside,** early on. The barn is for animals instead.
+- **The barn is for animals.**
 - **Amounts are vague words until the collector starts counting.**
 - **Nothing moves while the app is closed.**
 - **The second time through, everything runs 1.7 times faster** and known steps cost about a third.

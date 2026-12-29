@@ -55,6 +55,11 @@ export function fill(el: HTMLElement, share: number): void {
   const value = `scaleX(${Math.max(0, Math.min(1, share)).toFixed(3)})`;
   if (el.style.transform !== value) el.style.transform = value;
 }
+/** Grows something from the ground up, 0 to 1, in steps too small to notice. */
+export function rise(el: HTMLElement, share: number): void {
+  const value = `scaleY(${share.toFixed(2)})`;
+  if (el.style.transform !== value) el.style.transform = value;
+}
 /** Plays the CSS animation of the same name once, from the start, on this element or inside it. */
 export function pulse(el: HTMLElement, name: string): void {
   el.classList.remove(name);
