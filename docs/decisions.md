@@ -13,6 +13,10 @@ A reviewer who had not seen the build found these. Each was fixed in the rule it
 - A rule was one careless tap away. It now takes two.
 - Conditions moved out of the tables into `src/moments.ts`, so they can use the same helpers as everything else.
 
+## 2026-12-29: Hand work takes 30% longer
+
+Zenon played the prototype and asked for longer waits on the buttons, 30% for now: 1.3 seconds in place of 1. The opening loop itself is being redesigned, so this figure is a stopgap.
+
 ## 2026-12-29: After the second review
 
 - Once a ship has started in, the lamp holds bright until she lands or passes. It used to flicker when the light burned the oil she wanted.

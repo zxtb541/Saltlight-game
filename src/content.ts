@@ -12,7 +12,7 @@ export const TUNING = {
   arrivalHead: 0.7,
   darkPace: 0.5,
   hungryPace: 0.6,
-  handSeconds: 1,
+  handSeconds: 1.3,
   handYield: 1,
   eats: 0.07,
   baseRoom: 2,
