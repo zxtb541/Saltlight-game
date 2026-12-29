@@ -1,16 +1,17 @@
 /** Everything that changes the state. No drawing, no sound, no clock of its own. */
-import { BURNS, CREW_INFO, FIRSTS, JOB_INFO, LAST_NIGHT, NAMES, PANEL_INFO, TUNING, WORK_INFO } from './content';
+import { BURNS, CREW_INFO, JOB_INFO, LAST_NIGHT, NAMES, TUNING, WORK_INFO } from './content';
+import { FIRSTS, PANEL_INFO } from './moments';
 import {
   CREWS, JOBS, PANELS, STOCKS, WORKS,
   type Burn, type Crew, type Cue, type Game, type Job, type Lamp, type NightRecord, type Order, type Rule, type State, type Stock, type Work
 } from './types';
 import {
-  burning, cap, clarity, costKey, deal, each, flows, hiresNow, idle, isSkilled, keepCost, kept, lacking, openWorks,
+  burning, cap, clarity, costKey, deal, each, flows, habitsFrom, hireChoice, hiresNow, idle, isSkilled, keepCost, kept, lacking, openWorks,
   room, shortestJob, shows, speed, strength, tideHeight, workCost, working
 } from './village';
 
 const freshRecord = (night: number): NightRecord => ({
-  night, litSeconds: 0, seconds: 0, mostPeople: 0, works: 0, salt: 0, ships: 0, hired: 0, split: each(JOBS, () => 0)
+  night, litSeconds: 0, seconds: 0, mostPeople: 0, works: 0, spent: 0, salt: 0, ships: 0, hired: 0, split: each(JOBS, () => 0)
 });
 
 export function newGame(seed: number): Game {
@@ -74,7 +75,6 @@ export function moveOne(g: Game, job: Job, by: 1 | -1): void {
     : pool.find(p => !isSkilled(p)) ?? pool[0];
   if (!person) return;
   person.job = by === 1 ? job : null;
-  tell(g, 'tap');
 }
 
 /** Marks a work as the next one to build. It starts by itself when the site is free and the stores allow it. */
@@ -82,7 +82,6 @@ export function chooseWork(g: Game, work: Work): void {
   const s = g.state;
   if (s.phase !== 'night' || !openWorks(s).includes(work) || (s.site?.work === work && WORK_INFO[work].grows === undefined)) return;
   s.next = s.next === work ? null : work;
-  tell(g, 'tap');
   startNext(g);
 }
 
@@ -97,7 +96,6 @@ export function answerShip(g: Game, burn: boolean): void {
 
 export function setOrder(g: Game, crew: Crew, order: Order): void {
   g.state.orders[crew] = order;
-  tell(g, 'tap');
 }
 
 /** A rule stands until the tide comes in. */
@@ -129,7 +127,7 @@ export function startNight(g: Game): void {
   Object.assign(s, {
     phase: 'night', night, tide: 0, lamp: 'banked', stock: { oil: TUNING.startOil, timber: 0, food: TUNING.startFood },
     people, arrival: TUNING.arrivalHead, hands: 0,
-    habits: s.built.slice(0, Math.ceil(s.built.length * TUNING.habitShare)), habitClock: 0,
+    habits: habitsFrom(s), habitClock: 0,
     built: [], site: null, next: null, count: 0, ship: null, shipClock: TUNING.shipEvery - TUNING.shipFirst,
     rules: [], firstsTonight: [], tonight: freshRecord(night), log: []
   } satisfies Partial<State>);
@@ -142,7 +140,7 @@ function startNext(g: Game): void {
   const s = g.state;
   if (s.site || !s.next || s.habits.length > 0 || lacking(s, s.next).length > 0) return;
   const cost = workCost(s, s.next);
-  for (const stock of STOCKS) put(s, stock, -(cost[stock] ?? 0));
+  for (const stock of STOCKS) { put(s, stock, -(cost[stock] ?? 0)); s.tonight.spent += cost[stock] ?? 0; }
   s.site = { work: s.next, progress: 0 };
   s.next = null;
 }
@@ -194,7 +192,8 @@ function landShip(g: Game): void {
   if (!s.ship) return;
   const crew = s.ship.crew;
   const { name, gives, wants } = CREW_INFO[crew];
-  const { give, take } = deal(s, crew);
+  const { give, take, ready } = deal(s, crew);
+  if (!ready) { passShip(g); return; }
   put(s, wants, -take);
   put(s, gives, give);
   s.ship = null;
@@ -204,15 +203,14 @@ function landShip(g: Game): void {
   tell(g, 'trade', `The ${name} came in and traded.`);
   const job = hiresNow(s, crew);
   if (!job) return;
-  const wanted = working(s, job);
-  const leaver = wanted.find(isSkilled) ?? wanted[0];
+  const leaver = hireChoice(s, job);
   if (!s.knownHirers.includes(crew)) s.knownHirers.push(crew);
   if (!leaver) return;
   s.people = s.people.filter(p => p !== leaver);
   s.tonight.hired++;
   tell(g, 'hired', leaver.kept
     ? `${leaver.kept.name} left on the ${name}.`
-    : `One of the ${JOB_INFO[job].one}s left on the ${name}.`);
+    : `Someone left on the ${name}, to work for her crew.`);
 }
 
 function sail(g: Game, dt: number): void {

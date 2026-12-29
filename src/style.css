@@ -7,6 +7,7 @@
 }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
+@media (display-mode: standalone) { html, body { height: 100vh !important; } }
 html, body { height: 100%; margin: 0; background: var(--bg); overscroll-behavior: none; }
 body { color: var(--text); font: 16px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 h1, h2 { font-family: Georgia, "Times New Roman", serif; font-weight: normal; margin: 0; }
@@ -47,6 +48,7 @@ header { flex: none; position: relative; height: calc(136px + env(safe-area-inse
 .scene:not([data-burn=banked]) .window { fill: #f2b25c; }
 .scene .soul { fill: #9db7b6; }
 .scene .soul.kept { fill: #f2b25c; }
+.scene[data-burn=banked] .ray { animation: none !important; }
 .scene .ray { transform-origin: 314px 32px; animation: sweep 9s ease-in-out infinite alternate; }
 @keyframes sweep { from { transform: rotate(-7deg); } to { transform: rotate(9deg); } }
 .over-picture { position: absolute; left: 0; right: 0; top: 0; padding: calc(8px + env(safe-area-inset-top, 0px)) var(--right) 0 var(--left); display: flex; align-items: flex-start; gap: 10px; text-shadow: 0 1px 4px #081014; }
@@ -67,7 +69,7 @@ header { flex: none; position: relative; height: calc(136px + env(safe-area-inse
 .log { flex: none; min-height: 52px; padding: 6px var(--right) 6px var(--left); border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); border-radius: 0; background: none; text-align: left; font-size: 14px; }
 .log:active:not(:disabled) { transform: none; }
 .log .line { display: block; }
-.log .all { white-space: pre-line; color: var(--dim); padding-top: 6px; line-height: 1.55; }
+.log .all { max-height: 30vh; overflow: hidden; white-space: pre-line; color: var(--dim); padding-top: 6px; line-height: 1.55; }
 .log.news .line { animation: news 1.4s; }
 .log.loss .line { animation: loss 2.4s; }
 @keyframes news { from { color: var(--teal); transform: translateY(5px); opacity: .2; } 20% { transform: none; opacity: 1; } }
@@ -84,6 +86,8 @@ main { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; p
 section { animation: appear .5s; }
 @keyframes appear { from { opacity: 0; transform: translateY(8px); } }
 .people { display: flex; flex-direction: column; gap: 7px; }
+.hand.filled { animation: filled .9s; }
+@keyframes filled { from { border-color: var(--amber); background: #3a2f1c; } }
 .row { display: flex; align-items: stretch; gap: 6px; }
 .hand, .counting { flex: 1; min-height: 54px; padding: 7px 11px 8px; display: flex; flex-direction: column; justify-content: center; text-align: left; }
 .hand > *, .counting > * { position: relative; }
@@ -176,4 +180,13 @@ section { animation: appear .5s; }
 .panel { width: 100%; padding: 18px var(--right) calc(18px + env(safe-area-inset-bottom, 0px)) var(--left); background: var(--panel); border-radius: 18px 18px 0 0; display: flex; flex-direction: column; gap: 10px; }
 .setting { display: flex; justify-content: space-between; text-align: left; background: var(--bg); }
 
+/* small phones, and a page inside another app's bars */
+@media (max-height: 700px) {
+  header { height: calc(96px + env(safe-area-inset-top, 0px)); }
+  .scene { height: 96px; }
+  .ship-card { gap: 3px; padding: 7px 12px 9px; }
+  .ship-card h2 { font-size: 17px; }
+  .lamp-bar { padding-top: 5px; }
+  .level { min-height: 48px; }
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

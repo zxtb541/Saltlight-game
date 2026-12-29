@@ -52,6 +52,8 @@ export interface NightRecord {
   seconds: number;
   mostPeople: number;
   works: number;
+  /** Stock put into works, all kinds together. */
+  spent: number;
   salt: number;
   ships: number;
   hired: number;

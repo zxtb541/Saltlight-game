@@ -4,7 +4,7 @@ import { chooseWork, moveOne } from '../engine';
 import { WORKS, type Job, type Person, type State, type Stock, type Work } from '../types';
 import { builtCount, cap, clarity, hungry, idle, isSkilled, lacking, net, openWorks, room, shows, strength, working } from '../village';
 import { amount, countLine, forecast, rate, workNeeds } from '../words';
-import { attr, button, fill, flag, h, show, text, type Do, type View } from './dom';
+import { attr, button, fill, flag, h, pulse, show, text, type Do, type View } from './dom';
 
 type Want = (stock: Stock, held: boolean) => void;
 
@@ -59,6 +59,7 @@ function stockRow(job: Job, stock: Stock, act: Do, want: Want): View {
   hand.addEventListener('contextmenu', e => e.preventDefault());
   const steps = steppers(job, act);
   const el = h('div', 'row', hand, steps.el);
+  let wasFull = false;
   return {
     el,
     update(s) {
@@ -68,7 +69,10 @@ function stockRow(job: Job, stock: Stock, act: Do, want: Want): View {
       const crew = working(s, job);
       fill(busy, s.hands / TUNING.handSeconds);
       text(value, amount(s, stock));
-      flag(value, 'warm', s.stock[stock] >= cap(s, stock));
+      const isFull = s.stock[stock] >= cap(s, stock);
+      if (isFull && !wasFull) pulse(hand, 'filled');
+      wasFull = isFull;
+      flag(value, 'warm', isFull);
       flag(value, 'none', s.stock[stock] < 1);
       dots.update(crew);
       text(change, known >= 4 ? `${rate(s, stock)}, ${forecast(s, stock)}` : known >= 2 ? rate(s, stock) : '');

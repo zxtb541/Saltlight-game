@@ -1,7 +1,7 @@
 /** How quantities read. Exact figures are earned by putting people to counting. */
-import { BURNS, CREW_INFO, JOB_INFO, STOCK_NAMES, TUNING } from './content';
-import { STOCKS, type Amounts, type Crew, type State, type Stock, type Work } from './types';
-import { burning, cap, clarity, costKey, deal, flows, hiresNow, lacking, net, tideHeight, workCost } from './village';
+import { BURNS, CREW_INFO, JOB_INFO, STOCK_NAMES, TUNING, WORK_INFO } from './content';
+import { STOCKS, WORKS, type Amounts, type Crew, type State, type Stock, type Work } from './types';
+import { builtCount, burning, cap, clarity, costKey, deal, flows, hiresNow, lacking, net, outgrown, shows, tideHeight, workCost } from './village';
 
 const whole = (n: number): string => String(Math.floor(n + 1e-6));
 export const lower = (stock: Stock): string => STOCK_NAMES[stock].toLowerCase();
@@ -64,7 +64,12 @@ export const costWords = (cost: Amounts): string =>
 export function workNeeds(s: State, work: Work): string {
   const short = lacking(s, work);
   const cost = workCost(s, work);
-  if (short.some(k => s.stock[k] >= cap(s, k))) return 'The store is too small';
+  const small = outgrown(s, work)[0];
+  if (small) {
+    const store = WORKS.find(w => WORK_INFO[w].holds === small);
+    if (!store || !shows(s, WORK_INFO[store].panel)) return 'Needs a bigger store';
+    return `Needs ${builtCount(s, store) > 0 ? 'another' : 'a'} ${WORK_INFO[store].name.toLowerCase()}`;
+  }
   if (!s.knownCosts.includes(costKey(s, work))) return `Needs ${short.map(lower).join(', ')}`;
   if (short.length > 0 && clarity(s) >= 4) {
     const f = flows(s);
@@ -74,12 +79,12 @@ export function workNeeds(s: State, work: Work): string {
   return costWords(cost);
 }
 
-const roughly = (share: number): string => (share < 0.3 ? 'a little' : share < 0.8 ? 'a good deal of' : 'a whole store of');
+const roughly = (share: number): string => (share < 0.3 ? 'a little' : share < 0.7 ? 'a good deal of' : 'a whole store of');
 
 export function dealLine(s: State, crew: Crew): string {
   const { gives, wants } = CREW_INFO[crew];
-  const { give, take, share } = deal(s, crew);
-  if (share <= 0) return `Wants ${lower(wants)}, and there is none to give her`;
+  const { give, take, ready } = deal(s, crew);
+  if (!ready) return `Wants more ${lower(wants)} than there is${clarity(s) >= 1 ? ` (${take})` : ''}`;
   if (clarity(s) < 1) return `${roughly(give / cap(s, gives))} ${lower(gives)} for ${roughly(take / cap(s, wants))} ${lower(wants)}`.replace(/^a/, 'A');
   const space = cap(s, gives) - s.stock[gives];
   return `${whole(give)} ${lower(gives)} for ${whole(take)} ${lower(wants)}${give > space + 1 ? `. There is room for ${whole(space)}` : ''}`;

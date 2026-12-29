@@ -15,8 +15,8 @@ const saved = loadGame();
 let game: Game = saved ? { state: saved.state, cues: [] } : newGame(Date.now() | 0);
 if (saved) passDark(game, (Date.now() - saved.at) / 1000);
 
-/** The hand work the player is asking for. A tap while busy waits its turn, and holding keeps going. */
-let wanted: { stock: Stock; held: boolean } | null = null;
+/** The hand work the player is asking for. Holding keeps going, and a tap while busy waits its turn. */
+let wanted: { stock: Stock; held: boolean; done: boolean } | null = null;
 
 function draw(): void {
   const cues = game.cues.splice(0);
@@ -26,19 +26,25 @@ function draw(): void {
 }
 function useHands(): void {
   if (!wanted || handWork(game, wanted.stock) === 0) return;
-  if (!wanted.held) wanted = null;
+  if (wanted.held) wanted.done = true;
+  else wanted = null;
 }
 
 const app: App = mount(root, {
   prefs: feel.prefs,
   act(action) { action(game); draw(); },
   want(stock, held) {
-    if (held) wanted = { stock, held };
-    else if (wanted?.stock === stock) wanted.held = false;
-    useHands();
-    if (held) draw();
+    if (held) {
+      wanted = { stock, held, done: false };
+      useHands();
+      if (!wanted.done) feel.play('tap');
+      draw();
+    } else if (wanted?.stock === stock) {
+      if (wanted.done) wanted = null;
+      else wanted.held = false;
+    }
   },
-  restart() { game = newGame(Date.now() | 0); saveGame(game.state); location.reload(); },
+  restart() { game = newGame(Date.now() | 0); saveGame(game.state); draw(); },
   setPref(key, on) { feel.prefs[key] = on; savePrefs(feel.prefs); feel.wake(); if (on) feel.play(key === 'sound' ? 'built' : 'tap'); }
 });
 
@@ -79,8 +85,13 @@ window.addEventListener('pageshow', comeBack);
 for (const touch of ['pointerdown', 'pointerup'] as const) document.addEventListener(touch, () => feel.wake(), { capture: true });
 // iPhones only show pressed buttons when something listens for touches.
 document.addEventListener('touchstart', () => undefined, { passive: true });
-
-if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+// Every button answers a tap. The hand buttons answer sooner, when the finger goes down.
+document.addEventListener('click', e => { if (e.target instanceof Element && e.target.closest('button:not(.hand)')) feel.play('tap'); }, { capture: true });
 
 draw();
 requestAnimationFrame(frame);
+
+if (import.meta.env.PROD) {
+  // Even asking for the service worker throws in a sandboxed frame.
+  try { void navigator.serviceWorker.register('./sw.js').catch(() => undefined); } catch { /* no offline copy here */ }
+}

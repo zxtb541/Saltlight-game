@@ -43,7 +43,7 @@ describe('the screen', () => {
       if (tick % 25 === 0) press('.step.more');
       if (tick % 45 === 0 && s.people.length > 8 && !s.people.some(p => p.job === 'counter')) { press('.step:not(.more)'); buttons(root, '.step.more').at(-1)?.click(); }
       press('.ship-card .primary');
-      if (s.night === 5 && tick % 100 === 0) { press('.tab', 1); press('.rule:not(.next)'); press('.crew .segments button', 1); press('.tab', 0); }
+      if (s.night === 5 && tick % 100 === 0) { press('.tab', 1); press(".rule:not(.next)"); press(".rule:not(.next)"); press('.crew .segments button', 1); press('.tab', 0); }
       step(game, 0.2);
       step(game, 0.2);
       draw();

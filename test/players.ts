@@ -11,7 +11,7 @@ const aims = (s: State): Work[] => {
   const n = (w: Work): number => builtCount(s, w);
   const wanted = openWorks(s).filter(w =>
     ((w === 'press' || w === 'sledge' || w === 'nets') && (n(w) === 0 || (n(w) === 1 && (!done('twice') || (s.night >= 4 && !done('allTwice')))))) ||
-    ((w === 'casks' || w === 'yard' || w === 'larder') && n(w) === 0) || w === 'jetty' || w === 'longhouse');
+    ((w === 'casks' || w === 'yard' || w === 'larder') && n(w) < (s.night >= 5 ? 2 : 1)) || w === 'jetty' || w === 'longhouse');
   return wanted.sort((a, b) => cheap(a) - cheap(b));
 };
 

@@ -38,7 +38,7 @@ export const heldLow = (s: State): boolean => s.rules.includes('count') && stren
 export function burning(s: State): Lamp {
   if (s.lamp === 'banked') return 'banked';
   if (heldLow(s)) return 'low';
-  return s.lamp === 'low' && s.ship?.answered ? 'bright' : s.lamp;
+  return s.lamp === 'low' && s.ship?.answered && deal(s, s.ship.crew).ready ? 'bright' : s.lamp;
 }
 
 export const oilBurn = (s: State, at: Burn): number =>
@@ -91,15 +91,23 @@ export const outgrown = (s: State, work: Work): Stock[] => {
 export const openWorks = (s: State): Work[] =>
   WORKS.filter(w => shows(s, WORK_INFO[w].panel) && (WORK_INFO[w].grows !== undefined || builtCount(s, w) === 0));
 
-/** What a crew would hand over and take right now. */
-export function deal(s: State, crew: Crew): { give: number; take: number; share: number } {
+/** What a crew hands over and takes, and whether the village has what she wants. */
+export function deal(s: State, crew: Crew): { give: number; take: number; ready: boolean } {
   const info = CREW_INFO[crew];
-  const asked = info.asks * cap(s, info.wants);
-  const share = Math.min(1, s.stock[info.wants] / asked);
+  const take = Math.round(info.asks * cap(s, info.wants));
   const bonus = s.rules.includes('careful') && s.standing[crew] ? 1 + TUNING.carefulBonus : 1;
-  return { give: info.pays * cap(s, info.gives) * bonus * share, take: asked * share, share };
+  return { give: Math.round(info.pays * cap(s, info.gives) * bonus), take, ready: s.stock[info.wants] >= take };
+}
+
+/** Who a hiring crew wants: whoever is best at the job, then whoever is doing it, then anyone. */
+export function hireChoice(s: State, job: Job): Person | undefined {
+  const fit = (p: Person): number => (p.kept?.skill === job ? 2 : 0) + (p.job === job ? 1 : 0);
+  return [...s.people].sort((a, b) => fit(b) - fit(a))[0];
 }
 export const hiresNow = (s: State, crew: Crew): Job | null => (s.night >= TUNING.hireNight ? CREW_INFO[crew].hires : null);
+
+/** What habit will rebuild tomorrow: the first half of tonight's works. */
+export const habitsFrom = (s: State): Work[] => s.built.slice(0, Math.ceil(s.built.length * TUNING.habitShare));
 
 export const clarity = (s: State): number => Math.floor(s.count);
 export const keepCost = (s: State): number => TUNING.keepCost + kept(s).length;

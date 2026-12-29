@@ -36,9 +36,10 @@ export function fill(el: HTMLElement, share: number): void {
   const value = `scaleX(${Math.max(0, Math.min(1, share)).toFixed(3)})`;
   if (el.style.transform !== value) el.style.transform = value;
 }
-/** Restarts a short CSS animation. */
-export function pulse(el: Element, name: string): void {
+/** Plays a short CSS animation once, from the start. */
+export function pulse(el: HTMLElement, name: string): void {
   el.classList.remove(name);
-  void (el as HTMLElement).offsetWidth;
+  void el.offsetWidth;
   el.classList.add(name);
+  el.addEventListener('animationend', () => el.classList.remove(name), { once: true });
 }

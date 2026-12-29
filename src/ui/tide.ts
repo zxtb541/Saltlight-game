@@ -1,8 +1,9 @@
 /** What the tide leaves, and who is kept through it. */
-import { FIRSTS, JOB_INFO, LAST_NIGHT, TUNING, WORK_INFO, type FirstKind } from '../content';
+import { JOB_INFO, LAST_NIGHT, TUNING, WORK_INFO } from '../content';
+import { FIRSTS, type FirstKind } from '../moments';
 import { isOver, keep, startNight } from '../engine';
 import { JOBS, type NightRecord, type State, type Work } from '../types';
-import { keepCost, kept, working } from '../village';
+import { habitsFrom, keepCost, kept, working } from '../village';
 import { clock, list } from '../words';
 import { attr, button, h, show, text, type Do, type View } from './dom';
 
@@ -51,11 +52,10 @@ export function tideScreen(act: Do, restart: () => void): View {
   const over = h('section', 'over', h('h2', '', 'How the people were split'), nights, legend);
   const go = button('primary go', () => act(startNight));
   const again = button('', restart, 'Start again from the first night');
-  const el = h('div', 'tide-screen',
-    h('div', 'inner', title, lead, found, hint, over,
+  const page = h('div', 'inner', title, lead, found, hint, over,
       h('section', 'keeping', h('div', 'head', h('h2', '', 'Who to keep'), salt), keepNote, ...keepRows.map(r => r.el), keepers),
-      tomorrow, again),
-    h('div', 'foot', go));
+      tomorrow, again);
+  const el = h('div', 'tide-screen', page, h('div', 'foot', go));
   let drawn = '';
 
   return {
@@ -66,7 +66,7 @@ export function tideScreen(act: Do, restart: () => void): View {
       const key = `${s.night}`;
       if (drawn !== key) {
         drawn = key;
-        el.scrollTop = 0;
+        page.scrollTop = 0;
         found.replaceChildren(...s.firstsTonight.map((id, i) => {
           const row = h('li', '', h('span', '', FIRSTS.find(f => f.id === id)?.says ?? ''), h('b', '', '1 salt'));
           row.style.animationDelay = `${0.5 + i * 0.16}s`;
@@ -94,7 +94,7 @@ export function tideScreen(act: Do, restart: () => void): View {
       const names = kept(s).map(p => `${p.kept?.name ?? ''}, ${p.kept ? JOB_INFO[p.kept.skill].one : ''}`);
       show(keepers, names.length > 0);
       text(keepers, `Staying: ${names.join('; ')}.`);
-      const habits = s.built.slice(0, Math.ceil(s.built.length * TUNING.habitShare));
+      const habits = habitsFrom(s);
       show(tomorrow, habits.length > 0);
       text(tomorrow, `The first half of tonight's work will be done again by habit: ${times(habits)}.`);
       text(go, `Start night ${s.night + 1}`);

@@ -2,6 +2,17 @@
 
 Newest first. Each entry says what changed, why, and what was rejected.
 
+## 2026-12-29: After the first review
+
+A reviewer who had not seen the build found these. Each was fixed in the rule itself.
+
+- Moving everyone off pressing while a hiring crew came in cost nothing. She now picks from everyone, by who is best at the job.
+- A crew could take someone and give nothing back when the stores were empty. A crew that cannot trade now passes by.
+- By night 5 there was too little left to spend on, so the split stopped mattering. The long house takes all three stocks and there is a reason to widen every store twice.
+- Trading was worth less than the light it cost. Crews now ask for a tenth of a store and pay over half of one.
+- A rule was one careless tap away. It now takes two.
+- Conditions moved out of the tables into `src/moments.ts`, so they can use the same helpers as everything else.
+
 ## 2026-12-29: The figures were set by playing, not by feel alone
 
 Simulated players (in `test/players.ts`) played all five nights with the first set of figures, and every split of people gave nearly the same result. Four changes made choices count.
@@ -9,7 +20,7 @@ Simulated players (in `test/players.ts`) played all five nights with the first s
 - **Works cost different stocks.** The sledge road is mostly oil, the net loft and larder mostly food, the rest mostly driftwood. Before, driftwood paid for everything, so one split was right all night.
 - **Stores start small (60).** They fill in under a minute, so a split that is right for one work soon wastes something.
 - **Huts get dearer slowly (20% each).** With steep costs, twice the driftwood bought almost nothing.
-- **The two rules are stronger than the PRD's first guesses:** 30% less oil in place of 15%, and 50% more pay in place of 25%. In an eight-minute night the smaller figures could not be noticed.
+- **Counting first saves 30% of the oil, not 15%,** because 15% could not be noticed in a six-minute night. The second keeps the PRD's 25%.
 
 Rejected: more kinds of work or more jobs to create variety. The nine systems were enough once their costs pulled in different directions.
 
@@ -21,8 +32,8 @@ Rejected: more kinds of work or more jobs to create variety. The nine systems we
 - **Salt keeps a person at the job they had when the tide came.** They do the work of two at that job and of one anywhere else.
 - **Habits rebuild the first half of last night's works,** in order and for free. What you build first is what you start with tomorrow.
 - **Counting takes a few seconds for each step,** and is lost as soon as the counters leave. Otherwise one glance would be enough for the whole night.
-- **Ships need a jetty,** then five seconds of bright light. Burning for one raises the lamp by itself and lowers it again.
-- **Five crews.** Petrel brings food for driftwood, Gannet driftwood for food, Marigold oil for food. Sovereign (oil for driftwood) and Albion (driftwood for oil) pay a full store and, from night 5, leave with a presser or a gatherer, skilled ones first. Sovereign already calls on night 4, when she takes nobody.
+- **Ships need a jetty,** then five seconds of bright light, and only come in if the village has what they want. Burning for one raises the lamp by itself and lowers it again.
+- **Five crews.** Petrel brings food for driftwood, Gannet driftwood for food, Marigold oil for food. Sovereign (oil for driftwood) and Albion (driftwood for oil) pay a full store and, from night 5, leave with a person: whoever is best at pressing or gathering, wherever they are working that night. Sovereign already calls on night 4, when she takes nobody.
 - **Hiring is never random.** The first time is a surprise, hinted at on her card. After that the card says it.
 - **Good standing** means a crew was brought in the last time it called.
 - **A rule stands until the tide,** so it cannot be switched on and off to dodge its cost.

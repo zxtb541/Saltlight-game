@@ -2,20 +2,20 @@
 import { CREW_INFO, RULE_INFO, TUNING } from '../content';
 import { adoptRule, answerShip, setOrder } from '../engine';
 import { CREWS, ORDERS, RULES, type Order } from '../types';
-import { burning, heldLow, shows } from '../village';
-import { dealLine, hireLine, lower } from '../words';
+import { burning, deal, heldLow, shows } from '../village';
+import { dealLine, hireLine, list, lower } from '../words';
 import { attr, button, fill, flag, h, show, text, type Do, type View } from './dom';
 
 export function shipCard(act: Do): View {
   const name = h('h2', '');
-  const deal = h('div', 'deal');
+  const offer = h('div', 'deal');
   const hires = h('div', 'hires');
   const bar = h('i', 'fill');
   const state = h('div', 'note');
   const burn = button('primary', () => act(g => answerShip(g, true)), 'Burn for her');
   const leave = button('', () => act(g => answerShip(g, false)), 'Let her pass');
   const choices = h('div', 'choices', burn, leave);
-  const el = h('section', 'ship-card', name, deal, hires, h('div', 'bar', bar), state, choices);
+  const el = h('section', 'ship-card', name, offer, hires, h('div', 'bar', bar), state, choices);
   return {
     el,
     update(s) {
@@ -23,7 +23,7 @@ export function shipCard(act: Do): View {
       if (!s.ship) return;
       const { crew, answered, guided, patience } = s.ship;
       text(name, `The ${CREW_INFO[crew].name}`);
-      text(deal, dealLine(s, crew));
+      text(offer, dealLine(s, crew));
       const hire = hireLine(s, crew);
       show(hires, hire !== null);
       text(hires, hire ?? '');
@@ -31,6 +31,7 @@ export function shipCard(act: Do): View {
       flag(el, 'coming', guided > 0 || answered);
       fill(bar, guided > 0 || answered ? guided / TUNING.shipLight : patience / TUNING.shipPatience);
       text(state, burning(s) === 'banked' ? 'Waiting in the dark'
+        : !deal(s, crew).ready ? `She will not come in without the ${lower(CREW_INFO[crew].wants)}`
         : answered && heldLow(s) ? 'The lamp stays low while nobody is counting'
         : guided > 0 || answered ? 'Coming in by the light'
         : 'She needs a bright lamp, and she will not wait long');
@@ -72,8 +73,9 @@ export function rulesPanel(act: Do): View {
   const cards = RULES.map(rule => {
     const info = RULE_INFO[rule];
     const state = h('div', 'needs');
-    const el = button('work rule', () => act(g => adoptRule(g, rule)), h('div', 'name', info.name), h('div', 'does', `${info.gain}.`), h('div', 'does cost', `${info.cost}.`), state);
-    return { rule, el, state };
+    const card = { rule, sure: false };
+    const el = button('work rule', () => act(g => { if (card.sure) adoptRule(g, rule); card.sure = !card.sure; }), h('div', 'name', info.name), h('div', 'does', `${info.gain}.`), h('div', 'does cost', `${info.cost}.`), state);
+    return Object.assign(card, { el, state });
   });
   const el = h('section', 'rules', h('div', 'head', h('h2', '', 'Rules'), h('span', 'status', 'A rule stands until the tide')), ...cards.map(c => c.el));
   return {
@@ -84,7 +86,9 @@ export function rulesPanel(act: Do): View {
         const on = s.rules.includes(c.rule);
         flag(c.el, 'next', on);
         attr(c.el, 'aria-pressed', String(on));
-        text(c.state, on ? 'Standing tonight' : 'Tap to keep this rule tonight');
+        const good = CREWS.filter(crew => s.standing[crew]).map(crew => CREW_INFO[crew].name);
+        const now = c.rule === 'careful' ? `In good standing: ${good.length > 0 ? list(good) : 'nobody yet'}. ` : '';
+        text(c.state, on ? 'Standing tonight' : now + (c.sure ? 'Tap again to hold to it until the tide' : 'Tap to hold to this rule'));
       }
     }
   };

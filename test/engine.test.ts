@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BURNS, CREW_INFO, FIRSTS, TUNING } from '../src/content';
+import { BURNS, CREW_INFO, TUNING } from '../src/content';
+import { FIRSTS } from '../src/moments';
 import {
   adoptRule, answerShip, chooseWork, handWork, keep, moveOne, newGame, passDark, setLamp, setOrder, startNight, step
 } from '../src/engine';
@@ -221,6 +222,25 @@ describe('ships', () => {
     expect(g.state.knownHirers).toContain('sovereign');
   });
 
+  it('take the best person for the job, wherever they are working tonight', () => {
+    const g = inSight('sovereign', 5, ['gatherer', 'presser'], true);
+    const first = g.state.people[0];
+    if (first) first.kept = { name: 'Mara', skill: 'presser' };
+    run(g, 6);
+    expect(g.state.log[0]).toContain('Mara left');
+  });
+
+  it('do not come in, or take anyone, when the village cannot trade', () => {
+    const g = inSight('sovereign', 5, ['presser'], true);
+    g.state.stock.timber = 0;
+    expect(burning(g.state)).toBe('low');
+    setLamp(g, 'blazing');
+    run(g, 6);
+    expect(g.state.people.length).toBeGreaterThan(0);
+    expect(g.state.tonight.ships).toBe(0);
+    expect(g.state.tonight.hired).toBe(0);
+  });
+
   it('follow the lamp list without asking', () => {
     for (const order of ['burn', 'leave'] as const) {
       const g = at(5, { built: ['jetty'], callers: ['petrel'], shipClock: TUNING.shipEvery, stock: { oil: 40, timber: 40, food: 40 } });
@@ -249,7 +269,7 @@ describe('rules', () => {
     g.state.standing.petrel = true;
     const before = deal(g.state, 'petrel').give;
     adoptRule(g, 'careful');
-    expect(deal(g.state, 'petrel').give).toBeCloseTo(before * (1 + TUNING.carefulBonus));
+    expect(deal(g.state, 'petrel').give).toBe(Math.round(before * (1 + TUNING.carefulBonus)));
     setLamp(g, 'low');
     run(g, 1);
     expect(g.state.ship).toBeNull();

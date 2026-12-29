@@ -9,7 +9,7 @@ const SOUNDS: Record<Cue, Note[]> = {
   hand:   [{ hz: 190, at: 0, for: 0.06, loud: 0.05, wave: 'triangle', to: 130 }],
   tap:    [{ hz: 320, at: 0, for: 0.04, loud: 0.035, wave: 'triangle' }],
   habit:  [{ hz: 260, at: 0, for: 0.09, loud: 0.06, wave: 'triangle', to: 200 }],
-  full:   [],
+  full:   [{ hz: 250, at: 0, for: 0.14, loud: 0.05, wave: 'triangle', to: 170 }],
   count:  [chime(880, 0, 0.04, 0.12), chime(1108, 0.08, 0.04, 0.12)],
   arrive: [chime(392, 0, 0.07, 0.25), chime(523, 0.1, 0.07, 0.35)],
   built:  [{ hz: 147, at: 0, for: 0.12, loud: 0.12, wave: 'triangle' }, chime(440, 0.08, 0.08), chime(659, 0.16, 0.08, 0.6)],
@@ -27,7 +27,7 @@ const SOUNDS: Record<Cue, Note[]> = {
 
 /** Milliseconds on, off, on. Cues that are not listed make no buzz. */
 const BUZZES: Partial<Record<Cue, number[]>> = {
-  hand: [8], tap: [8], lamp: [14], out: [14], habit: [8], arrive: [12], count: [10], built: [18, 40, 18],
+  hand: [8], tap: [8], lamp: [14], out: [14], habit: [8], arrive: [12], full: [8], count: [10], built: [18, 40, 18],
   first: [15, 40, 25], trade: [15, 40, 15], hired: [40, 60, 40], keep: [15, 40, 30], ship: [30], tide: [60, 80, 120]
 };
 
@@ -52,7 +52,8 @@ export class Feel {
   wake(): void {
     if (!this.prefs.sound) return;
     this.audio ??= typeof AudioContext === 'undefined' ? null : new AudioContext();
-    if (this.audio?.state === 'suspended') void this.audio.resume();
+    // iPhones also have an "interrupted" state, after a call or a lock.
+    if (this.audio && this.audio.state !== 'running') void this.audio.resume().catch(() => undefined);
   }
 
   rest(): void {

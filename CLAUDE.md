@@ -6,7 +6,7 @@ Zenon's global working rules (stages, simplify instead of patching, strict typin
 
 ## Working on it
 - `npm install`, then `npm run dev` to play, `npm test` for the rules, the balance and a five-night run through the real screen, and `npm run build` for `dist/`.
-- `src/types.ts` holds every data shape. `src/content.ts` holds everything that exists and every figure. `src/engine.ts` is the only place the state changes. `src/village.ts` answers questions about it. `src/ui/` only draws.
+- `src/types.ts` holds every data shape. `src/content.ts` holds everything that exists and every figure. `src/moments.ts` says when things appear and what leaves salt. `src/engine.ts` is the only place the state changes. `src/village.ts` answers questions about it. `src/ui/` only draws.
 - After changing a figure in `src/content.ts`, run the tests: `test/balance.test.ts` plays five nights with simulated players.
 - Bump the cache name in `public/sw.js` when a build goes live, so installed copies update.
 - This repository is public. Keep story plans and spoilers out of it.

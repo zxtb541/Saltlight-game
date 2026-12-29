@@ -61,7 +61,7 @@ function settings(a: Actions): { el: HTMLElement; toggle: () => void } {
   const sure = h('span', '', 'Start again from the first night');
   let asked = false;
   const again = button('setting', () => {
-    if (asked) { a.restart(); return; }
+    if (asked) { toggle(); a.restart(); return; }
     asked = true;
     text(sure, 'This clears your nights. Tap again to start over');
   }, sure);
@@ -116,7 +116,7 @@ export function mount(root: HTMLElement, a: Actions): App {
       text(salt, `${s.salt} salt`);
       const latest = s.log[0] ?? (s.night === 1 && !begun ? 'It is dark. There is a lamp here, and an oil press.' : '');
       text(logLine, latest);
-      if (!logAll.hidden) text(logAll, s.log.slice(1, 14).join('\n'));
+      if (!logAll.hidden) text(logAll, s.log.slice(1, 7).join('\n'));
       const both = shows(s, 'rules') || shows(s, 'lampList');
       if (!both) open = 0;
       show(nav, both);
