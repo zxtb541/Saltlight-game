@@ -1,61 +1,69 @@
 // @vitest-environment happy-dom
-/** Plays five nights by pressing the buttons on the screen, the way a person would. */
-import { describe, expect, it } from 'vitest';
-import { handWork, newGame, step } from '../src/engine';
+import { expect, it } from 'vitest';
+import { LINES } from '#lines';
+import { newGame, step, type HandWork } from '../src/engine';
 import type { Game } from '../src/types';
-import { mount, type App } from '../src/ui/app';
+import { mount } from '../src/ui/app';
+import { good, play } from './players';
 
-function open(game: Game): { root: HTMLElement; app: App; draw: () => void } {
+function screen(game: Game): { root: HTMLElement; draw: () => void; asked: HandWork[] } {
   const root = document.createElement('div');
-  document.body.replaceChildren(root);
-  const draw = (): void => { const cues = game.cues.splice(0); app.update(game.state); app.react(cues); };
+  const asked: HandWork[] = [];
   const app = mount(root, {
-    act: action => { action(game); draw(); },
-    want: (stock, held) => { if (held) handWork(game, stock); },
-    restart: () => undefined, prefs: { sound: false, haptics: false }, setPref: () => undefined
+    prefs: { sound: false, haptics: false }, setPref: () => undefined, wipe: () => undefined,
+    act: action => { action(game); app.update(game.state); app.react(game.cues.splice(0)); },
+    want: (work, held) => { if (held) asked.push(work); }
   });
+  const draw = (): void => { app.update(game.state); app.react(game.cues.splice(0)); };
   draw();
-  return { root, app, draw };
+  return { root, draw, asked };
 }
-const visible = (el: Element): boolean => !el.closest('[hidden]');
-const buttons = (root: Element, selector: string): HTMLButtonElement[] =>
-  [...root.querySelectorAll<HTMLButtonElement>(selector)].filter(b => visible(b) && !b.disabled);
+const shown = (el: Element): boolean => el.closest('[hidden]') === null;
+const buttons = (root: HTMLElement): HTMLElement[] =>
+  [...root.querySelectorAll<HTMLElement>('button')].filter(b => shown(b) && !b.matches('.gear, .log'));
 
-describe('the screen', () => {
-  it('starts with one button', () => {
-    const { root } = open(newGame(1));
-    expect(buttons(root, 'button').filter(b => !b.matches('.gear, .log')).map(b => b.querySelector('.name')?.textContent)).toEqual(['Press oil']);
-  });
+it('opens with one button', () => {
+  const { root } = screen(newGame());
+  expect(buttons(root).map(b => b.textContent)).toEqual([LINES.sow[1]]);
+});
 
-  it('can be played to the end of the fifth night with the buttons alone', () => {
-    const game = newGame(7);
-    const { root, draw } = open(game);
-    const press = (selector: string, pick = 0): void => { buttons(root, selector)[pick]?.click(); };
-    const seen = new Set<string>();
-    for (let tick = 0; tick < 40000 && game.state.history.length < 5; tick++) {
-      const s = game.state;
-      if (s.phase === 'tide') { for (const h2 of root.querySelectorAll('h2')) if (visible(h2)) seen.add(h2.textContent ?? ''); press('.keep'); press('.go'); continue; }
-      const hand = buttons(root, '.hand');
-      hand[tick % Math.max(1, hand.length)]?.dispatchEvent(new Event('pointerdown'));
-      press('.lamp-bar .primary');
-      if (tick % 20 === 0) press(s.stock.oil > 25 ? '.level.bright, .level.low' : '.level.low');
-      if (tick % 8 === 0) press('.work.ready:not(.next)', (tick / 8) % 3);
-      if (tick % 25 === 0) press('.step.more');
-      if (tick % 45 === 0 && s.people.length > 8 && !s.people.some(p => p.job === 'counter')) { press('.step:not(.more)'); buttons(root, '.step.more').at(-1)?.click(); }
-      press('.ship-card .primary');
-      if (s.night === 5 && tick % 100 === 0) { press('.tab', 1); press(".rule:not(.next)"); press(".rule:not(.next)"); press('.crew .segments button', 1); press('.tab', 0); }
-      step(game, 0.2);
-      step(game, 0.2);
-      draw();
-      if (tick % 10 === 0) for (const h2 of root.querySelectorAll('h2')) if (visible(h2)) seen.add(h2.textContent ?? '');
-    }
-    for (const h2 of root.querySelectorAll('h2')) if (visible(h2)) seen.add(h2.textContent ?? '');
-    expect(game.state.history).toHaveLength(5);
-    expect(root.querySelector('h1')?.textContent).toBe('The prototype ends here');
-    expect(root.querySelectorAll('.night-row')).toHaveLength(5);
-    expect(game.state.metCrews.length).toBeGreaterThan(0);
-    for (const part of ['Works', 'Who to keep', 'How the people were split']) expect([...seen]).toContain(part);
-    expect(game.state.firsts).toContain('rule');
-    expect(root.textContent).not.toMatch(/undefined|NaN|Infinity/);
-  }, 30_000);
+it('asks for hand work when the button is pressed', () => {
+  const { root, asked } = screen(newGame());
+  buttons(root)[0]!.dispatchEvent(new PointerEvent('pointerdown', { button: 0 }));
+  expect(asked).toEqual(['fields']);
+});
+
+it('stays vague until the collector starts counting', () => {
+  const game = newGame();
+  game.state.sown = 1;
+  const { root, draw } = screen(game);
+  const grain = (): string => root.querySelector('.stock .value')!.textContent;
+  expect(grain()).toBe('some');
+  game.state.settled = 1;
+  draw();
+  expect(grain()).toBe('10');
+});
+
+/** The way to start again only shows once he has said why. */
+const finishTalking = (game: Game): void => { while (game.state.unsaid.length > 0) step(game, 0.1); };
+
+it('carries a player from the stuck bill through the restart to the end', () => {
+  const { game } = play(good, 1);
+  finishTalking(game);
+  const { root, draw } = screen(game);
+  const press = (label: string): void => {
+    const b = buttons(root).find(x => x.textContent.startsWith(label));
+    if (!b) throw new Error(`No "${label}" on the screen`);
+    b.click();
+  };
+  press(LINES.again);
+  expect(game.state.run).toBe(2);
+  step(game, 0.1);
+  draw();
+  expect(buttons(root).some(b => b.textContent === LINES.again)).toBe(false);
+  const second = play(good, 2).game;
+  finishTalking(second);
+  const last = screen(second);
+  buttons(last.root).find(b => b.textContent === LINES.again)!.click();
+  expect(shown(last.root.querySelector('.end')!)).toBe(true);
 });

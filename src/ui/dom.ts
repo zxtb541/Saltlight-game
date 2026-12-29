@@ -30,12 +30,12 @@ export function askTwice(ask: (asking: boolean) => void, go: () => void): () => 
   };
 }
 
-/** Starting over clears every night, wherever it is offered. */
-export function restartButton(name: string, restart: () => void): HTMLButtonElement {
+/** Wipes the save, so it asks first. */
+export function wipeButton(name: string, wipe: () => void): HTMLButtonElement {
   const label = h('span', '');
-  const ask = (asking: boolean): void => text(label, asking ? 'This clears every night. Tap again to do it' : 'Start again from the first night');
+  const ask = (asking: boolean): void => text(label, asking ? 'This wipes everything. Tap again to do it' : 'Wipe the save and start fresh');
   ask(false);
-  return button(name, askTwice(ask, restart), label);
+  return button(name, askTwice(ask, wipe), label);
 }
 
 export function text(el: Element, value: string): void {
@@ -55,10 +55,15 @@ export function fill(el: HTMLElement, share: number): void {
   const value = `scaleX(${Math.max(0, Math.min(1, share)).toFixed(3)})`;
   if (el.style.transform !== value) el.style.transform = value;
 }
-/** Plays a short CSS animation once, from the start. */
+/** Plays the CSS animation of the same name once, from the start, on this element or inside it. */
 export function pulse(el: HTMLElement, name: string): void {
   el.classList.remove(name);
   void el.offsetWidth;
   el.classList.add(name);
-  el.addEventListener('animationend', () => el.classList.remove(name), { once: true });
+  const over = (e: AnimationEvent): void => {
+    if (e.animationName !== name) return;
+    el.classList.remove(name);
+    el.removeEventListener('animationend', over);
+  };
+  el.addEventListener('animationend', over);
 }

@@ -1,8 +1,8 @@
 import './style.css';
-import { handWork, newGame, passDark, step } from './engine';
+import { handWork, newGame, step, type HandWork } from './engine';
 import { Feel } from './feel';
 import { loadGame, loadPrefs, saveGame, savePrefs } from './save';
-import type { Game, Stock } from './types';
+import type { Game } from './types';
 import { mount, type App } from './ui/app';
 
 const STEP = 0.1;
@@ -12,11 +12,10 @@ if (!root) throw new Error('The page has no #app element');
 
 const feel = new Feel(loadPrefs());
 const saved = loadGame();
-let game: Game = saved ? { state: saved.state, cues: [] } : newGame(Date.now() | 0);
-if (saved) passDark(game, (Date.now() - saved.at) / 1000);
+let game: Game = saved ? { state: saved, cues: [] } : newGame();
 
 /** The hand work the player is asking for. Holding keeps going, and a tap while busy waits its turn. */
-let wanted: { stock: Stock; held: boolean; done: boolean } | null = null;
+let wanted: { work: HandWork; held: boolean; done: boolean } | null = null;
 
 function draw(): void {
   const cues = game.cues.splice(0);
@@ -25,7 +24,7 @@ function draw(): void {
   if (cues.length > 0) app.react(cues);
 }
 function useHands(): void {
-  if (!wanted || handWork(game, wanted.stock) === 0) return;
+  if (!wanted || !handWork(game, wanted.work)) return;
   if (wanted.held) wanted.done = true;
   else wanted = null;
 }
@@ -33,18 +32,18 @@ function useHands(): void {
 const app: App = mount(root, {
   prefs: feel.prefs,
   act(action) { action(game); draw(); },
-  want(stock, held) {
+  want(work, held) {
     if (held) {
-      wanted = { stock, held, done: false };
+      wanted = { work, held, done: false };
       useHands();
       if (!wanted.done) feel.play('tap');
       draw();
-    } else if (wanted?.stock === stock) {
+    } else if (wanted?.work === work) {
       if (wanted.done) wanted = null;
       else wanted.held = false;
     }
   },
-  restart() { game = newGame(Date.now() | 0); saveGame(game.state); draw(); },
+  wipe() { game = newGame(); saveGame(game.state); draw(); },
   setPref(key, on) { feel.prefs[key] = on; savePrefs(feel.prefs); feel.wake(); if (on) feel.play(key === 'sound' ? 'built' : 'tap'); }
 });
 
@@ -61,23 +60,13 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 
-let leftAt: number | null = null;
-/** Leaving banks the lamp. Coming back lets the village catch up, never past full stores. */
+/** Nothing moves while the app is closed or out of sight. */
 function leave(): void {
-  if (leftAt !== null) return;
-  leftAt = Date.now();
   wanted = null;
-  passDark(game, 0);
   saveGame(game.state);
   feel.rest();
 }
-function comeBack(): void {
-  if (leftAt === null) return;
-  passDark(game, (Date.now() - leftAt) / 1000);
-  leftAt = null;
-  last = performance.now();
-  draw();
-}
+function comeBack(): void { last = performance.now(); }
 document.addEventListener('visibilitychange', () => (document.hidden ? leave() : comeBack()));
 window.addEventListener('pagehide', leave);
 window.addEventListener('pageshow', comeBack);

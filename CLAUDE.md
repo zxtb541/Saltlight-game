@@ -1,13 +1,14 @@
 # Saltlight
 
-An incremental game for the phone, in portrait, opened from the Home Screen and playable offline. The core is deciding where people and stock go, under a night that ends and stores that fill. This branch holds the first prototype of the rework: nights 1 to 5, about 30 minutes, with the story switched off.
+An incremental game for the phone, in portrait, opened from the Home Screen and playable offline. The core is deciding what each field grows. This branch holds the first two runs of a new design: an old farm, a mill and a tax collector, about 20 minutes.
 
 Zenon's global working rules (stages, simplify instead of patching, strict typing, decisions log) apply here too. Read `docs/decisions.md` before changing a rule, a data shape or the structure.
 
 ## Working on it
-- `npm install`, then `npm run dev` to play, `npm test` for the rules, the balance and a five-night run through the real screen, and `npm run build` for `dist/`.
-- `src/types.ts` holds every data shape. `src/content.ts` holds everything that exists and every figure. `src/moments.ts` says when things appear and what leaves salt. `src/engine.ts` is the only place the state changes. `src/village.ts` answers questions about it. `src/ui/` only draws.
-- After changing a figure in `src/content.ts`, run the tests: `test/balance.test.ts` plays five nights with simulated players.
+- `npm install`, then `npm run dev` to play, `npm test` for the rules, the balance and the screen, and `npm run build` for `dist/`.
+- `src/types.ts` holds every data shape. `src/content.ts` holds everything that exists and every figure. `src/farm.ts` answers questions about the farm and says when things come to mind. `src/engine.ts` is the only place the state changes. `src/words.ts` says how amounts read. `src/ui/` only draws.
+- Everything the player reads as story is in `src/lines.plain.ts`, with the real words in a file git ignores (see README.md).
+- After changing a figure in `src/content.ts`, run the tests: `test/balance.test.ts` plays both runs with simulated players.
 - Bump the cache name in `public/sw.js` when a build goes live, so installed copies update.
 - This repository is public. Keep story plans and spoilers out of it.
 

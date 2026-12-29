@@ -2,6 +2,35 @@
 
 Newest first. Each entry says what changed, why, and what was rejected.
 
+## 2026-12-29: After two fresh reviews of the farm
+
+- **Every line stays up long enough to read.** New ones wait their turn, and everything said so far opens with a tap.
+- **Small bills are a set amount,** due only once enough grain has come in, so there is never a bill for nothing and doing well never costs more.
+- **A handful found when the store is empty goes straight into the ground.** Given as grain, it could be milled for free bread.
+- **Changing a field keeps the wheat that is already growing in it,** so trying another split costs nothing.
+- **Milk grows with the hay the cows get, and later steps cost milk as well as bread.** Before, one split was right for the whole run. Now the best split moves with whatever the next step needs.
+- **Each cow and each improvement has to pay for itself.** A test plays the second run without each one and checks that it is slower. The third cow and the manure failed that at first.
+- **Manure counts for as long as there is a hay field.** Tied to the hay in store, it switched on and off several times a second.
+
+## 2026-12-29: The lamp became a farm
+
+Zenon played the lamp prototype and found the first loop unclear, and the limits (a timed night, full stores) unwelcome. After a design discussion the game starts over as a farm with a mill. The old rules, the people, the tide and the ships are gone. The screen, sound, vibration, saves and tools stay.
+
+- **Fields are what the player splits.** Each one grows wheat or hay, or rests. They come from clearing land, so nobody has to explain where they came from. Rejected: people as the thing you split.
+- **Grain and seed are one pile,** because they trade one for one. A button to turn one into the other would be a tap with no choice in it.
+- **One bill rule makes every wall.** The collector asks for a share of the grain he can count. Land at 1.6 back for each seed can part with 3 in 8, so a bill for half of every harvest has no end. The screen says so instead of showing a figure that keeps moving. Rejected: a fixed amount with no deadline, which anyone can wait out.
+- **Small bills are fixed when he comes.** While they also grew, paying three in ten took over ten minutes and felt like a leak.
+- **He never takes anything himself,** and nothing built is ever lost. While he waits, one switch sends him whatever the farm can spare, ahead of the mill.
+- **Rest works across the whole farm:** one resting field keeps three wheat fields strong. Rejected: each field tiring by itself, which means a chore every minute and no new decision.
+- **Fields sow themselves once seed is set aside,** early on. The barn is for animals instead.
+- **Amounts are vague words until the collector starts counting.**
+- **Nothing moves while the app is closed.**
+- **The second time through, everything runs 1.7 times faster** and known steps cost about a third.
+
+## 2026-12-29: The written words are kept out of this repository
+
+The repository is public and the story is meant to be discovered. `src/lines.plain.ts` holds plain stand-ins with the same shape. If `src/lines.story.ts` is present it is used instead, and git ignores it.
+
 ## 2026-12-29: After the first review
 
 A reviewer who had not seen the build found these. Each was fixed in the rule itself.

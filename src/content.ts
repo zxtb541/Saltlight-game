@@ -1,111 +1,85 @@
-/** What exists in the game and what it is worth. All tuning lives here. */
-import type { Amounts, Burn, Crew, Job, Panel, Rule, Stock, Work } from './types';
-
-export const LAST_NIGHT = 5;
+/** Everything that exists and every figure. */
+import type { Amounts, Crop, Project, Run, Stock } from './types';
 
 export const TUNING = {
-  /** Lit seconds at a low burn before the tide reaches the lamp, night by night. Later nights hold more, so they last longer. */
-  tideHeights: [270, 370, 470, 540, 620],
-  /** Lit seconds at a low burn for one person to find their way here. */
-  arrivalSeconds: 42,
-  /** Someone is already on the way when the night begins. */
-  arrivalHead: 0.7,
-  darkPace: 0.5,
-  hungryPace: 0.6,
+  strips: 4,
+  /** Seeds in one strip, and in one handful. */
+  handful: 5,
+  startGrain: { 1: 10, 2: 20 } satisfies Record<Run, number>,
+  growSeconds: 12,
+  /** Everything on the farm runs faster the second time through. */
+  pace: { 1: 1, 2: 1.7 } satisfies Record<Run, number>,
   handSeconds: 1.3,
-  handYield: 1,
-  eats: 0.07,
-  baseRoom: 2,
-  baseCap: 60,
-  storeCap: 60,
-  startOil: 12,
-  startFood: 12,
-  skill: 2,
-  countSeconds: 8,
-  countMax: 4,
-  keepCost: 3,
-  habitSeconds: 0.7,
-  habitShare: 0.5,
-  shipEvery: 26,
-  shipFirst: 12,
-  shipPatience: 26,
-  shipLight: 5,
-  hireNight: 5,
-  countSaving: 0.3,
-  carefulBonus: 0.25
+  /** Seconds of growth that one turn of work in the fields adds to every strip. */
+  tendSeconds: 0.35,
+  yieldTired: 1.3,
+  yieldRested: 1.6,
+  yieldManure: 0.25,
+  yieldDry: -0.35,
+  /** Wheat fields that one resting field keeps strong. */
+  restCovers: 3,
+  /** Wheat fields that one fed cow keeps manured. */
+  cowCovers: 2,
+  /** Seconds for the land to go from rested to tired, or back. */
+  tireSeconds: 60,
+  hayPerStrip: 3.5,
+  /** The most hay a cow gets through in a second, and the milk that each bit of hay makes. */
+  cowEats: 0.8,
+  milkPerHay: 0.55,
+  millGrain: 6,
+  bakeFlour: 7,
+  sundays: 1.15,
+  /** Steps from the first run cost this share in the second. */
+  remembered: 0.35,
+  /** How long he sits at an unpayable bill before the run stops there. */
+  stuckSeconds: 40,
+  /** He leaves them alone for at least this long. */
+  quietSeconds: 75,
+  /** How long the good spell lasts before a dry summer. */
+  drySeconds: 150,
+  /** The last bill of a run comes after this long, even if there is little to count. */
+  seasonSeconds: 360,
+  asideSeconds: 75,
+  /** Each line stays on top for this long, plus a little for every letter. */
+  readSeconds: 1.5,
+  readPerLetter: 0.045
 } as const;
 
-export const BURNS: Record<Burn, { name: string; oil: number; tide: number; draw: number; guide: number; note: string }> = {
-  low:     { name: 'Low',     oil: 0.35, tide: 1,   draw: 1,   guide: 0, note: 'Few people find their way here. The water comes slowly.' },
-  bright:  { name: 'Bright',  oil: 1.1,  tide: 1.7, draw: 2.5, guide: 1, note: 'More people come. So does the water.' },
-  blazing: { name: 'Blazing', oil: 3.2,  tide: 2.8, draw: 5.2, guide: 2, note: 'People come quickly. The water comes faster still.' }
+export const STOCK_NAMES: Record<Stock, string> = { grain: 'Grain', flour: 'Flour', bread: 'Bread', hay: 'Hay', milk: 'Milk' };
+export const CROP_NAMES: Record<Crop, string> = { wheat: 'Wheat', hay: 'Hay', rest: 'Resting' };
+
+export interface ProjectInfo { run: Run; cost: Amounts; field?: true; cow?: true }
+export const PROJECT_INFO: Record<Project, ProjectInfo> = {
+  grind:   { run: 1, cost: { grain: 10 } },
+  field2:  { run: 1, cost: { bread: 20 }, field: true },
+  seed:    { run: 1, cost: { grain: 30 } },
+  mill:    { run: 1, cost: { bread: 75 } },
+  barn:    { run: 1, cost: { bread: 60 } },
+  cow1:    { run: 1, cost: { bread: 90 }, cow: true },
+  field3:  { run: 1, cost: { bread: 120 }, field: true },
+  cow2:    { run: 1, cost: { bread: 60, milk: 30 }, cow: true },
+  field4:  { run: 1, cost: { bread: 180, milk: 240 }, field: true },
+  rest:    { run: 2, cost: { bread: 60 } },
+  manure:  { run: 2, cost: { bread: 50, milk: 25 } },
+  sundays: { run: 2, cost: {} },
+  field5:  { run: 2, cost: { bread: 240, milk: 140 }, field: true },
+  cow3:    { run: 2, cost: { bread: 80, milk: 50 }, cow: true },
+  field6:  { run: 2, cost: { bread: 600, milk: 380 }, field: true }
 };
 
-export const STOCK_NAMES: Record<Stock, string> = { oil: 'Oil', timber: 'Driftwood', food: 'Food' };
-
-interface JobInfo { name: string; one: string; makes: { stock: Stock; rate: number } | null; panel: Panel }
-export const JOB_INFO: Record<Job, JobInfo> = {
-  presser:  { name: 'Pressing oil',  one: 'presser',  makes: { stock: 'oil', rate: 0.25 },    panel: 'people' },
-  gatherer: { name: 'Gathering',     one: 'gatherer', makes: { stock: 'timber', rate: 0.25 }, panel: 'timber' },
-  fisher:   { name: 'Fishing',       one: 'fisher',   makes: { stock: 'food', rate: 0.3 },   panel: 'food' },
-  counter:  { name: 'Counting',      one: 'counter',  makes: null,                           panel: 'counters' }
-};
-
-/** What the keeper can do with their own hands. */
-export const HAND_WORK: Record<Stock, { name: string; panel: Panel | null }> = {
-  oil:    { name: 'Press oil', panel: null },
-  timber: { name: 'Gather', panel: 'timber' },
-  food:   { name: 'Fish', panel: 'food' }
-};
-
-interface WorkInfo {
-  name: string;
-  does: string;
-  cost: Amounts;
-  /** Each one after the first costs this much more. Absent: it is built once a night. */
-  grows?: number;
-  seconds: number;
-  panel: Panel;
-  room?: number;
-  holds?: Stock;
-  speeds?: Stock;
+export interface VisitInfo {
+  /** He comes once this much grain has been brought in. */
+  after: number;
+  /** The part of it he asks for. */
+  share: number;
+  /** A dry summer sets in while this visit is on its way. */
+  dry?: true;
+  /** He keeps his book open and wants his share of every harvest, so there is no end to it. Other bills are fixed when he comes. */
+  open?: true;
+  /** There is no way round this one. The run stops here. */
+  wall?: true;
 }
-/** Each press-house, sledge road or net loft adds this much to the pace of its work. */
-export const SPEED_UP = 0.5;
-export const WORK_INFO: Record<Work, WorkInfo> = {
-  hut:       { name: 'Hut',         does: 'Room for two more',        cost: { timber: 12 },            grows: 1.2, seconds: 7,  panel: 'works', room: 2 },
-  press:     { name: 'Press-house', does: 'Faster pressing',            cost: { timber: 55 },            grows: 2, seconds: 12, panel: 'improvements', speeds: 'oil' },
-  sledge:    { name: 'Sledge road', does: 'Faster gathering',        cost: { oil: 55, timber: 15 },   grows: 2, seconds: 12, panel: 'improvements', speeds: 'timber' },
-  nets:      { name: 'Net loft',    does: 'Faster fishing',              cost: { food: 50, timber: 20 },  grows: 2, seconds: 12, panel: 'stores', speeds: 'food' },
-  casks:     { name: 'Cask cellar', does: 'Holds more oil',                  cost: { timber: 50 },            grows: 1.5, seconds: 9, panel: 'stores', holds: 'oil' },
-  yard:      { name: 'Timber yard', does: 'Holds more driftwood',            cost: { timber: 45, oil: 30 },            grows: 1.5, seconds: 9, panel: 'stores', holds: 'timber' },
-  larder:    { name: 'Larder',      does: 'Holds more food',                 cost: { food: 45, timber: 25 },            grows: 1.5, seconds: 9, panel: 'stores', holds: 'food' },
-  jetty:     { name: 'Jetty',       does: 'Ships can land',     cost: { timber: 60 },            seconds: 10, panel: 'jetty' },
-  longhouse: { name: 'Long house',  does: 'Room for eight more',      cost: { timber: 160, food: 110, oil: 100 }, seconds: 20, panel: 'longhouse', room: 8 }
+export const VISITS: Record<Run, VisitInfo[]> = {
+  1: [{ after: 400, share: 0.1 }, { after: 600, share: 0.2 }, { after: 700, share: 0.3 }, { after: 1000, share: 0.5, open: true, wall: true }],
+  2: [{ after: 400, share: 0.3 }, { after: 800, share: 0.5, open: true }, { after: 2700, share: 0.5, dry: true, open: true, wall: true }]
 };
-
-interface CrewInfo {
-  name: string;
-  night: number;
-  gives: Stock;
-  /** Share of your store for that stock. */
-  pays: number;
-  wants: Stock;
-  asks: number;
-  /** From the fifth night she leaves with someone who does this job. */
-  hires: Job | null;
-}
-export const CREW_INFO: Record<Crew, CrewInfo> = {
-  petrel:    { name: 'Petrel',    night: 4, gives: 'food',   pays: 0.6,  wants: 'timber', asks: 0.1,  hires: null },
-  gannet:    { name: 'Gannet',    night: 4, gives: 'timber', pays: 0.6,  wants: 'food',   asks: 0.1,  hires: null },
-  marigold:  { name: 'Marigold',  night: 4, gives: 'oil',    pays: 0.6, wants: 'food',   asks: 0.1,  hires: null },
-  sovereign: { name: 'Sovereign', night: 4, gives: 'oil',    pays: 0.8, wants: 'timber', asks: 0.1, hires: 'presser' },
-  albion:    { name: 'Albion',    night: 5, gives: 'timber', pays: 0.8, wants: 'oil',    asks: 0.1, hires: 'gatherer' }
-};
-
-export const RULE_INFO: Record<Rule, { name: string; gain: string; cost: string }> = {
-  count:   { name: 'Count first, then burn.',      gain: 'Oil burns 30% slower while someone is counting', cost: 'The lamp stays low when nobody is' },
-  careful: { name: 'I owe light to the careful.',  gain: 'Crews in good standing pay a quarter more',            cost: 'Every other crew stops calling' }
-};
-
-export const NAMES = ['Mara', 'Tobit', 'Ines', 'Fenn', 'Oona', 'Joss', 'Edda', 'Corin', 'Wren', 'Hale', 'Brisa', 'Osk'];

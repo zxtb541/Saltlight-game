@@ -1,73 +1,70 @@
-/** The picture at the top: the lamp, the village, the ships and the water. */
-import { WORK_INFO, TUNING } from '../content';
-import { builtCount, burning, tideHeight } from '../village';
+/** The picture at the top: the farm, coming back to life piece by piece. */
+import { TUNING } from '../content';
+import { has } from '../farm';
+import type { Growing, State } from '../types';
 import { attr, h, type View } from './dom';
 
-const HUT = 'M0 0v-7l6-5 6 5v7z';
-const GROUND = 90;
-const LAMP = { x: 314, y: 32 };
+const PLOTS = Array.from({ length: 6 }, (_, i) => ({ x: 14 + (i % 3) * 124, y: i < 3 ? 104 : 128 }));
 
-const huts = Array.from({ length: 22 }, (_, i) => {
-  const back = i >= 11;
-  return `<g class="hut" transform="translate(${130 + (i % 11) * 15 + (back ? 7 : 0)} ${back ? GROUND - 9 : GROUND})" visibility="hidden" opacity="${back ? 0.6 : 1}"><path d="${HUT}" fill="#35505a"/><rect x="4.5" y="-5.5" width="3" height="3" class="window"/></g>`;
-}).reverse().join('');
-const people = Array.from({ length: 40 }, (_, i) =>
-  `<rect class="soul" x="${124 + (i % 34) * 5.4}" y="${GROUND - 4.5 + (i >= 34 ? 7 : 2)}" width="2.2" height="5.5" rx="1" visibility="hidden"/>`).join('');
+const plots = PLOTS.map(({ x, y }) => `<g class="plot" transform="translate(${x} ${y})">
+  <path d="M6 0h102l8 15H-2z" class="soil"/>
+  <g class="weeds" stroke="#3d4431" stroke-width="1.5" fill="none"><path d="M18 12q-3-6-6-7M18 12q1-7 4-9M52 13q-2-6-5-8M52 13q2-7 5-8M88 12q-3-7-6-7M88 12q1-6 5-8"/></g>
+  ${Array.from({ length: TUNING.strips }, (_, n) => `<rect class="strip" x="${6 + n * 26}" y="1" width="23" height="12" rx="1.5" visibility="hidden"/>`).join('')}
+</g>`).join('');
 
-/** Drawn wider than the picture, so nothing ends in mid-air on a wide screen. */
-const WAVE = `M-147 4 Q-123 0 -98 4 ${Array.from({ length: 13 }, (_, i) => `T${-49 + i * 49} 4`).join(' ')}`;
+const cow = (x: number): string => `<g class="cow" transform="translate(${x} 88)" visibility="hidden"><path d="M0 0h13v6h-2v4h-2v-4H4v4H2V6H0z" fill="#a98f72"/><path d="M12-2h5v5h-5z" fill="#8a7259"/></g>`;
 
 const ART = `
-<defs>
-  <radialGradient id="glow"><stop offset="0" stop-color="#ffdf9e" stop-opacity=".9"/><stop offset=".25" stop-color="#f2b25c" stop-opacity=".45"/><stop offset="1" stop-color="#f2b25c" stop-opacity="0"/></radialGradient>
-  <linearGradient id="ray" x1="1" x2="0"><stop offset="0" stop-color="#ffdf9e" stop-opacity=".7"/><stop offset="1" stop-color="#f2b25c" stop-opacity="0"/></linearGradient>
-</defs>
-<g class="light">
-  <circle class="halo" cx="${LAMP.x}" cy="${LAMP.y}" r="150" fill="url(#glow)"/>
-  <path class="ray" d="M${LAMP.x} ${LAMP.y - 3} L-120 ${LAMP.y - 42} L-120 ${LAMP.y + 46} L${LAMP.x} ${LAMP.y + 3}z" fill="url(#ray)"/>
-</g>
-<path d="M92 140 L106 118 L120 ${GROUND} L520 ${GROUND} L520 140z" fill="#1a2f37"/>
-<path d="M92 140 L106 118 L120 ${GROUND} L152 ${GROUND} L132 114 L126 140z" fill="#223b44"/>
-${huts}
-<path class="longhouse" d="M252 ${GROUND}v-12l22-8 22 8v12z" fill="#41616b" visibility="hidden"/>
-<g class="jetty" visibility="hidden" stroke="#6d5a43" stroke-width="2"><path d="M66 112h42M72 112v28M86 112v28M100 112v28"/></g>
-<path d="M306 ${GROUND} L309 39 L319 39 L322 ${GROUND}z" fill="#50717b"/>
-<path d="M307.4 62 L320.6 62 L321.2 72 L306.8 72z" fill="#3b5761"/>
-<rect x="307" y="26" width="14" height="13" rx="2" class="lamp"/>
-<path d="M305 27l9-7 9 7z" fill="#50717b"/>
-${people}
-<g class="ship" visibility="hidden"><path d="M0 0h30l-5 8H5z" fill="#c9d6d3"/><path d="M14 -2V-22L2 -4zM16 -2V-18l10 14z" fill="#8fa6a6"/></g>
-<g class="water"><path d="${WAVE} V240 H-147z" fill="#0f3440" fill-opacity=".88"/><path d="${WAVE}" fill="none" stroke="#4fb3a5" stroke-opacity=".55"/></g>`;
+<path d="M-200 150V84Q-60 58 60 76T260 66T600 80V150z" fill="#1c2418"/>
+<path d="M-200 150V98Q0 84 150 93T420 90T600 96V150z" fill="#232c1d"/>
+<g class="house"><path d="M34 90V70l17-13 17 13v20z" fill="#5b5140"/><path d="M29 72l22-17 22 17z" fill="#40392d"/><rect x="45" y="75" width="9" height="9" class="window"/><path d="M60 62v-9h5v13z" fill="#4a4234"/></g>
+<g class="barn"><path d="M150 92V72l20-12 20 12v20z" class="wall"/><path d="M145 74l25-16 25 16-3 3-22-14-22 14z" class="roof"/><path d="M163 92V77h14v15z" fill="#171a13"/></g>
+<path d="M296 150q6-28-4-60l10 0q12 30 8 60z" fill="#27404a"/>
+<g class="mill"><path d="M312 92V60h32v32z" class="wall"/><path d="M307 62l21-17 21 17z" class="roof"/><rect x="323" y="68" width="8" height="8" class="window"/>
+<g transform="translate(306 80)"><g class="wheel" fill="none" stroke="#7a6a4c" stroke-width="2"><circle r="13"/><path d="M-13 0h26M0-13v26M-9-9l18 18M9-9l-18 18"/></g></g></g>
+${[204, 226, 248].map(cow).join('')}
+${plots}`;
 
-/** The water climbs the shore for most of the night, then the last stretch takes the village and the stairs. */
-const waterline = (share: number): number =>
-  share < 0.85 ? 128 - (share / 0.85) * (128 - GROUND) : GROUND - ((share - 0.85) / 0.15) * (GROUND - LAMP.y);
+const mix = (from: number[], to: number[], at: number): string =>
+  `rgb(${from.map((c, i) => Math.round(c + ((to[i] ?? c) - c) * at)).join(' ')})`;
+/** Brown earth, then green, then gold. Hay stops at green. */
+function colour(crop: Growing['crop'], at: number): string {
+  const earth = [74, 58, 38], green = [104, 134, 66], gold = [227, 181, 90];
+  if (crop === 'hay') return mix([70, 92, 48], [138, 160, 84], at);
+  return at < 0.5 ? mix(earth, green, at * 2) : mix(green, gold, at * 2 - 1);
+}
 
 export function scene(): View {
   const el = h('div', 'scene');
-  el.innerHTML = `<svg viewBox="0 0 390 136" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${ART}</svg>`;
+  el.innerHTML = `<svg viewBox="0 0 390 146" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${ART}</svg>`;
   const all = (sel: string): Element[] => [...el.querySelectorAll(sel)];
-  const seen = (e: Element | undefined, on: boolean): void => { if (e) attr(e, 'visibility', on ? 'visible' : 'hidden'); };
-  const hutEls = all('.hut').reverse();
-  const soulEls = all('.soul');
-  const [water] = all('.water'), [ship] = all('.ship'), [longhouse] = all('.longhouse'), [jetty] = all('.jetty');
+  const cows = all('.cow');
+  const fields = all('.plot').map(p => ({ el: p, strips: [...p.querySelectorAll('.strip')] }));
+  const cls = (sel: string, name: string): ((on: boolean) => void) => { const e = all(sel)[0]; return on => { if (e) attr(e, 'class', on ? `${name} mended` : name); }; };
+  const barn = cls('.barn', 'barn'), mill = cls('.mill', 'mill');
 
   return {
     el,
-    update(s) {
-      attr(el, 'data-burn', burning(s));
-      const y = waterline(s.phase === 'tide' ? 1 : Math.min(1, s.tide / tideHeight(s)));
-      if (water) attr(water, 'transform', `translate(0 ${y.toFixed(1)})`);
-      const count = builtCount(s, 'hut');
-      hutEls.forEach((e, i) => seen(e, i < count));
-      seen(longhouse, s.built.some(w => w !== 'hut' && WORK_INFO[w].room !== undefined));
-      seen(jetty, s.built.includes('jetty'));
-      soulEls.forEach((e, i) => {
-        seen(e, i < s.people.length);
-        attr(e, 'class', s.people[i]?.kept ? 'soul kept' : 'soul');
+    update(s: State) {
+      barn(has(s, 'barn'));
+      mill(has(s, 'mill'));
+      attr(el, 'data-turning', String(has(s, 'mill') && s.grinding));
+      cows.forEach((e, i) => attr(e, 'visibility', i < s.cows ? 'visible' : 'hidden'));
+      fields.forEach((plot, i) => {
+        const f = s.fields[i];
+        attr(plot.el, 'class', !f ? 'plot wild' : f.crop === 'rest' ? 'plot resting' : 'plot');
+        plot.strips.forEach((e, n) => {
+          const x = f?.strips[n] ?? null;
+          attr(e, 'visibility', x ? 'visible' : 'hidden');
+          if (!x) return;
+          // Whole steps, so a strip is only redrawn when it looks different.
+          const step = Math.floor(x.at * 12) / 12;
+          const tall = 3 + step * 10;
+          attr(e, 'y', (13 - tall).toFixed(1));
+          attr(e, 'height', tall.toFixed(1));
+          attr(e, 'fill', colour(x.crop, step));
+        });
       });
-      seen(ship, s.ship !== null);
-      if (ship && s.ship) attr(ship, 'transform', `translate(${(-12 + (s.ship.guided / TUNING.shipLight) * 60).toFixed(1)} ${(y - 5).toFixed(1)})`);
     }
   };
 }

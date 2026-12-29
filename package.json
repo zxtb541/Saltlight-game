@@ -2,6 +2,9 @@
   "name": "saltlight",
   "private": true,
   "type": "module",
+  "imports": {
+    "#lines": "./src/lines.plain.ts"
+  },
   "scripts": {
     "dev": "vite",
     "check": "tsc --noEmit",

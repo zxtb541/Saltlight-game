@@ -1,117 +1,100 @@
-/** Every data shape in the game. Defined here once and imported everywhere else. */
+/** Every data shape in the game. */
+export const CROPS = ['wheat', 'hay', 'rest'] as const;
+export type Crop = (typeof CROPS)[number];
 
-export const STOCKS = ['oil', 'timber', 'food'] as const;
+export const STOCKS = ['grain', 'flour', 'bread', 'hay', 'milk'] as const;
 export type Stock = (typeof STOCKS)[number];
 export type Amounts = Partial<Record<Stock, number>>;
 
-export const JOBS = ['presser', 'gatherer', 'fisher', 'counter'] as const;
-export type Job = (typeof JOBS)[number];
-
-export const LAMPS = ['banked', 'low', 'bright', 'blazing'] as const;
-export type Lamp = (typeof LAMPS)[number];
-export type Burn = Exclude<Lamp, 'banked'>;
-
-export const WORKS = ['hut', 'press', 'sledge', 'nets', 'casks', 'yard', 'larder', 'jetty', 'longhouse'] as const;
-export type Work = (typeof WORKS)[number];
-
-export const CREWS = ['petrel', 'gannet', 'marigold', 'sovereign', 'albion'] as const;
-export type Crew = (typeof CREWS)[number];
-export const ORDERS = ['ask', 'burn', 'leave'] as const;
-export type Order = (typeof ORDERS)[number];
-
-export const RULES = ['count', 'careful'] as const;
-export type Rule = (typeof RULES)[number];
-
-/** Parts of the game that stay out of sight until their moment. */
-export const PANELS = [
-  'lamp', 'people', 'timber', 'works', 'bright', 'blazing', 'improvements',
-  'food', 'stores', 'counters', 'jetty', 'ships', 'longhouse', 'lampList', 'rules'
+export const PROJECTS = [
+  'grind', 'field2', 'seed', 'mill', 'barn', 'cow1', 'field3', 'cow2', 'field4',
+  'rest', 'manure', 'sundays', 'field5', 'cow3', 'field6'
 ] as const;
-export type Panel = (typeof PANELS)[number];
+export type Project = (typeof PROJECTS)[number];
 
-export interface Person {
-  id: number;
-  job: Job | null;
-  /** Set when salt has kept this person: their name, and the job they are twice as good at. */
-  kept: { name: string; skill: Job } | null;
+/** What is growing in one strip, from 0 (just sown) up to 1 (ripe). */
+export interface Growing { crop: Exclude<Crop, 'rest'>; at: number }
+export interface Field {
+  /** What each strip is planted with next. Wheat already in the ground is left to ripen. */
+  crop: Crop;
+  strips: (Growing | null)[];
+  /** Grain from here that the collector has not asked about yet. */
+  tally: number;
+  /** Left out of the collector's count. */
+  uncounted: boolean;
 }
 
-export interface Ship {
-  crew: Crew;
-  /** Lit seconds left before she gives up and passes. */
-  patience: number;
-  /** Bright seconds she has had so far. */
-  guided: number;
-  /** The player has said to burn for her, so the lamp is at least bright until she is in. */
-  answered: boolean;
+export interface Visit {
+  /** The whole bill, in grain. Null while his book is open: then he wants a share of everything still to come, too. */
+  due: number | null;
+  paid: number;
+  /** Everything the farm can spare is going to him. */
+  giving: boolean;
+  /** Seconds since he sat down. */
+  waited: number;
 }
 
-export interface NightRecord {
-  night: number;
-  litSeconds: number;
-  seconds: number;
-  mostPeople: number;
-  works: number;
-  /** Stock put into works, all kinds together. */
-  spent: number;
-  salt: number;
-  ships: number;
-  hired: number;
-  /** Person-seconds spent in each job. */
-  split: Record<Job, number>;
-}
+/** `stuck` offers the restart. `end` is where this build stops. */
+export type Phase = 'play' | 'stuck' | 'end';
+export type Run = 1 | 2;
 
 export interface State {
-  version: 1;
-  seed: number;
-  phase: 'night' | 'tide';
-  night: number;
-  tide: number;
-  lamp: Lamp;
-  /** The last level the lamp was lit at, so one tap brings it back. */
-  lastBurn: Burn;
+  version: 3;
+  run: Run;
+  phase: Phase;
+  time: number;
   stock: Record<Stock, number>;
-  people: Person[];
-  nextId: number;
-  /** Progress towards the next arrival, 0 to 1. */
-  arrival: number;
-  /** Seconds until the keeper's own hands are free again. */
-  hands: number;
-  /** Works finished tonight, in order. The first half is repeated tomorrow by habit. */
-  built: Work[];
-  site: { work: Work; progress: number } | null;
-  next: Work | null;
-  habits: Work[];
-  habitClock: number;
-  /** How far the counters have got, 0 to 4. */
-  count: number;
-  ship: Ship | null;
-  shipClock: number;
-  callers: Crew[];
-  orders: Record<Crew, Order>;
-  /** Crews that were brought in the last time they called. */
-  standing: Record<Crew, boolean>;
-  metCrews: Crew[];
-  knownHirers: Crew[];
-  rules: Rule[];
-  salt: number;
-  firsts: string[];
-  firstsTonight: string[];
-  panels: Panel[];
-  /** Requirements that have been reached at least once, as `work:number`. */
-  knownCosts: string[];
+  fields: Field[];
+  cows: number;
+  /** How rested the wheat land is, 0 to 1. */
+  strength: number;
+  grinding: boolean;
+  /** Seconds until the hands are free again. */
+  busy: number;
+  sown: number;
+  /** Offered so far. An offer never goes away. */
+  offered: Project[];
+  done: Project[];
+  /** How many times the collector has been paid in this run. */
+  settled: number;
+  visit: Visit | null;
+  /** Seconds since he was last paid. */
+  season: number;
+  /** Things said once, so they are not said again. */
+  said: string[];
+  /** Newest first. */
   log: string[];
-  tonight: NightRecord;
-  history: NightRecord[];
+  /** Lines waiting until the one before has been up long enough to read. */
+  unsaid: string[];
+  /** Seconds before the next line. */
+  hush: number;
 }
 
-/** Moments the interface answers with sound, haptics or colour. */
-export type Cue =
-  | 'hand' | 'tap' | 'arrive' | 'built' | 'first' | 'reveal' | 'habit' | 'lamp' | 'out'
-  | 'ship' | 'trade' | 'hired' | 'passed' | 'keep' | 'tide' | 'count' | 'full';
+export type Cue = 'hand' | 'tap' | 'harvest' | 'reveal' | 'built' | 'animal' | 'visit' | 'give' | 'paid' | 'relief' | 'stuck' | 'again';
+export interface Game { state: State; cues: Cue[] }
 
-export interface Game {
-  state: State;
-  /** Cues since the interface last looked. */
-  cues: Cue[];
+/** Everything the player reads that belongs to the story. The public copy is plain; see vite.config.ts. */
+export interface ProjectWords {
+  label: string;
+  /** Said when it comes to mind, and when it is done. */
+  thought: string;
+  after: string;
+}
+export interface Lines {
+  title: string;
+  opening: Record<Run, string>;
+  sow: Record<Run, string>;
+  tend: Record<Run, string>;
+  grind: Record<Run, string>;
+  firstHarvest: Record<Run, string>;
+  projects: Record<Run, Record<Project, ProjectWords>>;
+  /** Said now and then, in order, once each. */
+  asides: Record<Run, string[]>;
+  arrives: Record<Run, string[]>;
+  settled: Record<Run, string[]>;
+  leaveOut: { label: string; thought: string; after: string };
+  dry: string;
+  stuck: Record<Run, string>;
+  again: string;
+  end: { heading: string; body: string };
 }

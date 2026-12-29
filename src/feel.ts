@@ -6,29 +6,24 @@ interface Note { hz: number; at: number; for: number; loud: number; wave?: Oscil
 const chime = (hz: number, at = 0, loud = 0.1, length = 0.5): Note => ({ hz, at, for: length, loud, wave: 'sine' });
 
 const SOUNDS: Record<Cue, Note[]> = {
-  hand:   [{ hz: 190, at: 0, for: 0.06, loud: 0.05, wave: 'triangle', to: 130 }],
-  tap:    [{ hz: 320, at: 0, for: 0.04, loud: 0.035, wave: 'triangle' }],
-  habit:  [{ hz: 260, at: 0, for: 0.09, loud: 0.06, wave: 'triangle', to: 200 }],
-  full:   [{ hz: 250, at: 0, for: 0.14, loud: 0.05, wave: 'triangle', to: 170 }],
-  count:  [chime(880, 0, 0.04, 0.12), chime(1108, 0.08, 0.04, 0.12)],
-  arrive: [chime(392, 0, 0.07, 0.25), chime(523, 0.1, 0.07, 0.35)],
-  built:  [{ hz: 147, at: 0, for: 0.12, loud: 0.12, wave: 'triangle' }, chime(440, 0.08, 0.08), chime(659, 0.16, 0.08, 0.6)],
-  first:  [chime(784, 0, 0.07, 0.3), chime(988, 0.09, 0.07, 0.3), chime(1319, 0.18, 0.08, 0.9)],
-  reveal: [chime(330, 0, 0.06, 0.6), chime(494, 0.12, 0.06, 0.8)],
-  lamp:   [{ hz: 180, at: 0, for: 0.3, loud: 0.06, wave: 'sine', to: 360 }],
-  out:    [{ hz: 300, at: 0, for: 0.35, loud: 0.06, wave: 'sine', to: 120 }],
-  ship:   [{ hz: 116, at: 0, for: 0.7, loud: 0.1, wave: 'triangle' }, { hz: 116, at: 0.85, for: 0.9, loud: 0.1, wave: 'triangle' }],
-  trade:  [chime(523, 0, 0.08, 0.25), chime(659, 0.08, 0.08, 0.25), chime(784, 0.16, 0.08, 0.6)],
-  passed: [{ hz: 220, at: 0, for: 0.3, loud: 0.04, wave: 'sine', to: 165 }],
-  hired:  [chime(440, 0, 0.09, 0.35), chime(415, 0.18, 0.09, 0.4), chime(330, 0.38, 0.09, 0.9)],
-  keep:   [chime(523, 0, 0.08, 0.5), chime(784, 0.12, 0.08, 0.6), chime(1047, 0.26, 0.08, 1.1)],
-  tide:   [{ hz: 70, at: 0, for: 2.4, loud: 0.18, wave: 'sine', to: 42 }, { hz: 105, at: 0.2, for: 2, loud: 0.08, wave: 'sine', to: 60 }]
+  hand:    [{ hz: 190, at: 0, for: 0.06, loud: 0.05, wave: 'triangle', to: 130 }],
+  tap:     [{ hz: 320, at: 0, for: 0.04, loud: 0.035, wave: 'triangle' }],
+  harvest: [{ hz: 520, at: 0, for: 0.07, loud: 0.014, wave: 'sine', to: 610 }],
+  give:    [{ hz: 210, at: 0, for: 0.1, loud: 0.06, wave: 'triangle', to: 150 }],
+  reveal:  [chime(330, 0, 0.06, 0.6), chime(494, 0.12, 0.06, 0.8)],
+  built:   [{ hz: 147, at: 0, for: 0.12, loud: 0.12, wave: 'triangle' }, chime(440, 0.08, 0.08), chime(659, 0.16, 0.08, 0.6)],
+  animal:  [{ hz: 150, at: 0, for: 0.5, loud: 0.09, wave: 'triangle', to: 112 }, chime(523, 0.35, 0.07, 0.3), chime(784, 0.45, 0.07, 0.7)],
+  visit:   [{ hz: 150, at: 0, for: 0.07, loud: 0.12, wave: 'triangle' }, { hz: 150, at: 0.22, for: 0.07, loud: 0.12, wave: 'triangle' }],
+  paid:    [chime(523, 0, 0.08, 0.3), chime(659, 0.09, 0.08, 0.3), chime(784, 0.18, 0.08, 0.7)],
+  relief:  [chime(392, 0, 0.08, 0.5), chime(587, 0.14, 0.08, 0.6), chime(784, 0.3, 0.07, 1.1)],
+  stuck:   [{ hz: 196, at: 0, for: 0.9, loud: 0.07, wave: 'sine', to: 147 }],
+  again:   [{ hz: 98, at: 0, for: 1.8, loud: 0.12, wave: 'sine', to: 147 }, chime(440, 0.9, 0.05, 1.2)]
 };
 
 /** Milliseconds on, off, on. Cues that are not listed make no buzz. */
 const BUZZES: Partial<Record<Cue, number[]>> = {
-  hand: [8], tap: [8], lamp: [14], out: [14], habit: [8], arrive: [12], full: [8], count: [10], built: [18, 40, 18],
-  first: [15, 40, 25], trade: [15, 40, 15], hired: [40, 60, 40], keep: [15, 40, 30], ship: [30], tide: [60, 80, 120]
+  hand: [8], tap: [8], give: [10], built: [18, 40, 18], animal: [18, 40, 25], visit: [25, 60, 25],
+  paid: [15, 40, 25], relief: [15, 40, 30], stuck: [40], again: [60, 80, 60]
 };
 
 export class Feel {
