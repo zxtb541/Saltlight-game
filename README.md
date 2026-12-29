@@ -1,9 +1,14 @@
 # Saltlight
 
-An original idle game for phones: wash up under a dead lighthouse, gather, take in castaways, build workshops, relight the lamp, weather the storms and rebuild the Great Lens.
+An incremental game for phones about keeping a lamp lit. This branch is the first prototype of the rework: five nights, about 30 minutes.
 
-Play: https://zxtb541.github.io/saltlight-game/
+```
+npm install
+npm run dev     # play it locally
+npm test        # rules, balance, and a five-night run through the screen
+npm run build   # writes dist/, which runs from any folder
+```
 
-Open that address on your phone and tap "Add Saltlight to your Home Screen" to install it. It then opens full screen from its icon and works offline. Saves are kept on the device.
+The game that is live at https://zxtb541.github.io/saltlight-game/ is served from the root of `main` with no build step. This branch needs one, so the site has to be pointed at `dist/` before this can replace it.
 
-Everything is in `index.html` (no build step). `sw.js` is the offline cache; bump its `CACHE` name when you change the game so installed copies update.
+`docs/decisions.md` records why things are the way they are.

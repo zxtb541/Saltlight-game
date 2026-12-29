@@ -1,7 +1,7 @@
 {
   "name": "Saltlight",
   "short_name": "Saltlight",
-  "description": "An idle game about relighting a lighthouse.",
+  "description": "An incremental game about keeping a lamp lit.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

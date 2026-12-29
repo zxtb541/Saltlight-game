@@ -1,0 +1,50 @@
+# Decisions
+
+Newest first. Each entry says what changed, why, and what was rejected.
+
+## 2026-12-29: The figures were set by playing, not by feel alone
+
+Simulated players (in `test/players.ts`) played all five nights with the first set of figures, and every split of people gave nearly the same result. Four changes made choices count.
+
+- **Works cost different stocks.** The sledge road is mostly oil, the net loft and larder mostly food, the rest mostly driftwood. Before, driftwood paid for everything, so one split was right all night.
+- **Stores start small (60).** They fill in under a minute, so a split that is right for one work soon wastes something.
+- **Huts get dearer slowly (20% each).** With steep costs, twice the driftwood bought almost nothing.
+- **The two rules are stronger than the PRD's first guesses:** 30% less oil in place of 15%, and 50% more pay in place of 25%. In an eight-minute night the smaller figures could not be noticed.
+
+Rejected: more kinds of work or more jobs to create variety. The nine systems were enough once their costs pulled in different directions.
+
+## 2026-12-29: Choices where the PRD was silent
+
+- **Building takes lit time, one work at a time.** Otherwise a player could bank the lamp, refill the stores and build forever without the tide moving.
+- **People work at half pace in the dark.** Banking saves tide and costs real time. Rejected: full pace, which makes waiting in the dark the best way to play.
+- **A brighter lamp brings more people per hour of tide but burns far more oil per person.** This is what the burn level buys.
+- **Salt keeps a person at the job they had when the tide came.** They do the work of two at that job and of one anywhere else.
+- **Habits rebuild the first half of last night's works,** in order and for free. What you build first is what you start with tomorrow.
+- **Counting takes a few seconds for each step,** and is lost as soon as the counters leave. Otherwise one glance would be enough for the whole night.
+- **Ships need a jetty,** then five seconds of bright light. Burning for one raises the lamp by itself and lowers it again.
+- **Five crews.** Petrel brings food for driftwood, Gannet driftwood for food, Marigold oil for food. Sovereign (oil for driftwood) and Albion (driftwood for oil) pay a full store and, from night 5, leave with a presser or a gatherer, skilled ones first. Sovereign already calls on night 4, when she takes nobody.
+- **Hiring is never random.** The first time is a surprise, hinted at on her card. After that the card says it.
+- **Good standing** means a crew was brought in the last time it called.
+- **A rule stands until the tide,** so it cannot be switched on and off to dodge its cost.
+- **Nights get longer** (about 3 to 6 minutes), because later nights hold more.
+- **Nothing punishes a banked lamp or an empty larder for good.** Hungry people work slower. Nobody leaves over it.
+
+## 2026-12-29: Two places where the PRD disagrees with itself
+
+- **The first two rules.** The PRD's second rule only matters in the cold hours, which arrive on night 6. The prototype uses the first and third rules on its table, which both work on night 5.
+- **The tide as a figure.** One table gives it to three counters, from night 3. Another holds it back to night 6. The prototype follows the counters.
+
+## 2026-12-29: Stock, hand work and people share one row
+
+The first layout had a strip of stores, a row of hand buttons and a list of jobs, and works were always below the fold. Now each stock is one row: the button works it by hand and shows how much there is and who is on it, with the job's minus and plus beside it. Nothing was removed.
+
+## 2026-12-29: TypeScript, Vite and Vitest, with no interface library
+
+- **TypeScript in its strictest mode** is mature, runs directly in a phone browser, and catches a missing case when a work, crew or rule is added.
+- **Vite** turns it into three small files that work offline. **Vitest** runs the tests. **happy-dom** stands in for the browser in one of them.
+- **No interface library.** The screen has a fixed set of parts that are built once and then only touched where something changed, which keeps it quick on a phone.
+- Rejected: plain JavaScript in one file, as before (no type checks, and hard to test the rules apart from the screen). React or similar (a second copy of the screen in memory ten times a second, for no gain). A game engine such as Godot (a download of many megabytes before the first tap, for a game made of text and buttons).
+
+## 2026-12-29: Rework in place, with separate saves
+
+The rework replaces the old single `index.html` on this branch, and the old game stays in the history of `main`. It saves under new names, so it never touches saves from the live game. The offline cache only clears this game's own old caches, because other games share the same web address.
