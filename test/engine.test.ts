@@ -1,19 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { LINES } from '#lines';
-import { PROJECT_INFO, TUNING, VISITS } from '../src/content';
-import { cropsOpen, grindSome, leaveOut, moveField, newGame, setCrop, setGiving, setGrinding, startAgain, step, takeOn, workPlot } from '../src/engine';
-import { cost, count, counted, exact, flows, owed, seedKept, spare, spareShare, takenShare, toLeaveOut, yieldOf } from '../src/farm';
+import { PROJECT_INFO, TUNING } from '../src/content';
+import { cropsOpen, grindSome, moveField, newGame, setCrop, startAgain, step, takeOn, workPlot } from '../src/engine';
+import { cost, count, cowsSeen, cutOf, exact, fieldsSeen, flows, running, seedKept, spare, yieldOf } from '../src/farm';
 import { PROJECTS, type Field, type Game, type Growing, type Project, type Run } from '../src/types';
 
 const wait = (g: Game, seconds: number): void => { for (let t = 0; t < seconds; t += 0.1) step(g, 0.1); };
 /** A farm that is already running, for rules that only show later. */
-function farm(run: Run, crops: Field['crop'][], done: Project[], settled = 0): Game {
+function farm(run: Run, crops: Field['crop'][], done: Project[]): Game {
   const g = newGame(run);
   const s = g.state;
   s.done.push(...done);
   s.offered.push(...done);
-  s.settled = settled;
-  s.fields = crops.map(crop => ({ crop, plots: [null, null, null, null], tally: 0, uncounted: false }));
+  s.fields = crops.map(crop => ({ crop, plots: [null, null, null, null] }));
   s.stock.grain = 200;
   return g;
 }
@@ -73,7 +72,6 @@ describe('planting', () => {
 describe('the tractor', () => {
   const ripe = (done: Project[]): Game => {
     const g = farm(1, ['wheat', 'hay'], done);
-    g.state.grinding = false;
     for (const f of g.state.fields) f.plots = f.plots.map((): Growing => ({ crop: f.crop === 'hay' ? 'hay' : 'wheat', at: 1 }));
     return g;
   };
@@ -118,14 +116,13 @@ describe('fields', () => {
   it('lets wheat in the ground ripen before the field changes over', () => {
     const g = farm(1, ['wheat'], RUNNING);
     g.state.stock.grain = 20;
-    g.state.grinding = false;
     for (const n of [0, 1, 2, 3]) workPlot(g, 0, n);
     setCrop(g, 0, 'hay');
     setCrop(g, 0, 'wheat');
     setCrop(g, 0, 'hay');
     expect(g.state.stock.grain).toBe(0);
     wait(g, TUNING.passSeconds * 2 + 0.5);
-    expect(g.state.stock.grain).toBeCloseTo(32);
+    expect(g.state.stock.grain + g.state.stock.flour + g.state.stock.bread).toBeCloseTo(32);
     expect(g.state.fields[0]!.plots.every(x => x?.crop === 'hay')).toBe(true);
   });
   it('brings in ripe hay when a field goes back to wheat', () => {
@@ -134,11 +131,10 @@ describe('fields', () => {
     setCrop(g, 0, 'wheat');
     expect(g.state.stock.hay).toBeCloseTo(TUNING.hayPerPlot);
   });
-  it('moves counted fields first, and does nothing when there are none', () => {
+  it('moves the last field with that crop, and does nothing when there is none', () => {
     const g = farm(2, ['wheat', 'wheat'], RUNNING);
-    g.state.fields[1]!.uncounted = true;
     moveField(g, 'wheat', 'hay');
-    expect(g.state.fields.map(f => f.crop)).toEqual(['hay', 'wheat']);
+    expect(g.state.fields.map(f => f.crop)).toEqual(['wheat', 'hay']);
     moveField(g, 'rest', 'hay');
     expect(count(g.state, 'hay')).toBe(1);
   });
@@ -198,99 +194,75 @@ describe('what comes to mind', () => {
 });
 
 describe('the collector', () => {
-  const visited = (run: Run, settled: number, crops: Field['crop'][] = ['wheat', 'wheat', 'wheat']): Game => {
-    const g = farm(run, crops, RUNNING, settled);
-    g.state.stock.grain = 0;
-    for (const f of g.state.fields) f.tally = f.crop === 'wheat' ? 1000 : 0;
-    g.state.season = TUNING.quietSeconds + TUNING.drySeconds;
-    step(g, 0.1);
+  const met = (run: Run, crops: Field['crop'][], done: Project[] = RUNNING): Game => {
+    const g = farm(run, crops, done);
+    g.state.met = true;
     return g;
   };
-  const sown = (g: Game): void => { for (const f of g.state.fields) f.plots = f.plots.map((): Growing => ({ crop: 'wheat', at: 0 })); };
-
-  it('asks for a fixed amount, however well the farm did, and never takes it himself', () => {
-    const g = visited(1, 0);
-    expect(owed(g.state)).toBe(40);
-    expect(exact(g.state)).toBe(true);
-    wait(g, 60);
-    expect(owed(g.state)).toBe(40);
-    expect(g.state.fields).toHaveLength(3);
-  });
-  it('gets what is spare for as long as the player lets him, ahead of the mill', () => {
-    const g = visited(1, 0);
-    sown(g);
-    g.state.stock.grain = 30;
-    setGiving(g, true);
+  it('turns up once the farm runs by itself, and takes nothing', () => {
+    const g = farm(1, ['wheat', 'wheat'], RUNNING.filter(p => p !== 'drill'));
+    wait(g, TUNING.metAfter + 5);
+    expect(g.state.met).toBe(false);
+    g.state.done.push('drill');
+    const { bread } = g.state.stock;
     step(g, 0.1);
-    expect(owed(g.state)).toBe(10);
-    expect(g.state.stock.flour + g.state.stock.bread).toBe(0);
-    g.state.stock.grain = 250;
-    step(g, 0.1);
-    expect(g.state.visit).toBeNull();
-    expect(g.state.settled).toBe(1);
+    expect(g.state.met).toBe(true);
+    expect(g.state.stock.bread).toBeGreaterThanOrEqual(bread);
   });
-  it('counts what comes in while he waits towards the next time', () => {
-    const g = visited(1, 0);
-    g.state.stock.grain = 100;
-    wait(g, 30);
-    expect(g.state.visit).not.toBeNull();
-    expect(counted(g.state)).toBeGreaterThan(100);
+  it('does not turn up between affording something and getting it', () => {
+    const g = farm(1, ['wheat', 'wheat'], RUNNING);
+    g.state.offered.push('field4');
+    g.state.stock.bread = 1000;
+    g.state.stock.milk = 1000;
+    wait(g, TUNING.metAfter + 5);
+    expect(g.state.met).toBe(false);
+    takeOn(g, 'field4');
+    g.state.stock.bread = 0;
+    wait(g, 5);
+    expect(g.state.met).toBe(false);
+    wait(g, TUNING.metAfter);
+    expect(g.state.met).toBe(true);
   });
-  it('leaves the mill as the player set it', () => {
-    const g = visited(1, 0);
-    setGrinding(g, false);
-    g.state.stock.grain = 5000;
-    setGiving(g, true);
-    step(g, 0.1);
-    expect(g.state.settled).toBe(1);
-    expect(g.state.grinding).toBe(false);
+  it('gets a cut of every price, for each field and cow after the first field', () => {
+    const g = met(1, ['wheat', 'wheat', 'wheat']);
+    const plain = PROJECT_INFO.cow2.cost.bread!;
+    expect(cost(g.state, 'cow2').bread).toBe(Math.round(plain * 1.4));
+    g.state.cows = 1;
+    expect(cost(g.state, 'cow2').bread).toBe(Math.round(plain * 1.6));
+    expect(cost(g.state, 'cow2').bread! - cutOf(g.state, 'cow2').bread!).toBe(plain);
+    g.state.met = false;
+    expect(cost(g.state, 'cow2').bread).toBe(plain);
   });
-  it('never turns up with nothing to ask for', () => {
-    const g = farm(1, ['hay', 'hay'], RUNNING, 1);
-    wait(g, TUNING.seasonSeconds + 60);
-    expect(g.state.visit).toBeNull();
+  it('gets less at once when something is left out of his book', () => {
+    const g = met(2, ['wheat', 'wheat', 'wheat', 'hay']);
+    g.state.cows = 2;
+    const before = cost(g.state, 'field5').bread!;
+    g.state.offered.push('hideFields', 'hideCows');
+    takeOn(g, 'hideFields');
+    expect([fieldsSeen(g.state), cowsSeen(g.state)]).toEqual([1, 2]);
+    takeOn(g, 'hideCows');
+    expect([fieldsSeen(g.state), cowsSeen(g.state)]).toEqual([1, 1]);
+    expect(cost(g.state, 'field5').bread!).toBeLessThan(before * 0.65);
   });
-  it('asks for more than honest land can spare in the end', () => {
-    const g = visited(1, VISITS[1].findIndex(v => v.wall));
-    expect(takenShare(g.state)).toBeGreaterThan(spareShare(g.state));
-    setGiving(g, true);
-    wait(g, 400);
-    expect(owed(g.state)).toBeNull();
-    expect(g.state.visit).not.toBeNull();
-    expect(g.state.phase).toBe('stuck');
+  it('takes something once every field and cow is there, and not before', () => {
+    for (const run of [1, 2] as const) {
+      const g = met(run, ['wheat', 'wheat', 'wheat', 'hay'], PROJECTS.filter(p => PROJECT_INFO[p].run <= run && p !== 'cow3' && p !== 'field4'));
+      g.state.cows = 2;
+      wait(g, TUNING.endsAfter + 1);
+      expect(g.state.phase).toBe('play');
+      g.state.done.push('field4', 'cow3');
+      wait(g, 0.2);
+      expect(g.state.phase).toBe('stuck');
+      expect(g.state.cows).toBe(run === 1 ? 1 : 2);
+      expect(running(g.state)).toBe(run === 1);
+    }
   });
-  it('cannot be paid off by someone who saved up, or who stops growing wheat', () => {
-    const g = visited(1, 3, ['wheat', 'wheat', 'hay']);
-    g.state.stock.grain = 50000;
-    step(g, 0.1);
-    setGiving(g, true);
-    g.state.fields.forEach((_, i) => setCrop(g, i, 'hay'));
-    wait(g, 300);
-    expect(owed(g.state)).toBeNull();
-    expect(g.state.visit).not.toBeNull();
-  });
-  it('only offers the way round where it helps', () => {
-    expect(toLeaveOut(visited(1, 3).state)).toBeNull();
-    expect(toLeaveOut(visited(2, 0).state)).toBeNull();
-    expect(toLeaveOut(visited(2, 1).state)).not.toBeNull();
-    expect(toLeaveOut(visited(2, 2).state)).toBeNull();
-  });
-  it('closes his book when a field is left out, which is what makes half possible', () => {
-    const g = visited(2, 1);
-    expect(takenShare(g.state)).toBeGreaterThan(spareShare(g.state));
-    expect(owed(g.state)).toBeNull();
-    g.state.visit!.paid = 1000;
-    leaveOut(g);
-    expect(owed(g.state)).toBe(0);
-    expect(g.state.stock.grain).toBeGreaterThan(700);
-    expect(g.state.fields.filter(f => f.uncounted)).toHaveLength(1);
-    step(g, 0.1);
-    expect(g.state.settled).toBe(2);
-  });
-  it('picks a wheat field to leave out, never the hay', () => {
-    const g = visited(2, 1, ['wheat', 'wheat', 'hay']);
-    leaveOut(g);
-    expect(g.state.fields[2]!.uncounted).toBe(false);
+  it('lets the second run begin with nothing, for less', () => {
+    const g = newGame();
+    g.state.phase = 'stuck';
+    startAgain(g);
+    expect(g.state).toMatchObject({ run: 2, cows: 0, done: [], met: false });
+    expect(cost(g.state, 'cow1').bread!).toBeLessThan(PROJECT_INFO.cow1.cost.bread! / 2);
   });
 });
 
@@ -324,7 +296,7 @@ describe('starting again', () => {
     expect(g.state.run).toBe(1);
     g.state.phase = 'stuck';
     startAgain(g);
-    expect(g.state).toMatchObject({ run: 2, phase: 'play', done: [], settled: 0 });
+    expect(g.state).toMatchObject({ run: 2, phase: 'play', done: [], met: false });
     expect(count(g.state, 'wheat')).toBe(1);
     expect(exact(g.state)).toBe(true);
   });

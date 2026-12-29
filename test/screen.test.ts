@@ -62,7 +62,7 @@ it('stays vague until the collector starts counting', () => {
   const { root, draw } = screen(game);
   const grain = (): string => root.querySelector('.stock .value')!.textContent;
   expect(grain()).toBe('some');
-  game.state.settled = 1;
+  game.state.met = true;
   draw();
   expect(grain()).toBe('20');
 });
@@ -70,7 +70,7 @@ it('stays vague until the collector starts counting', () => {
 /** The way to start again only shows once he has said why. */
 const finishTalking = (game: Game): void => { while (game.state.unsaid.length > 0) step(game, 0.1); };
 
-it('carries a player from the stuck bill through the restart to the end', () => {
+it('carries a player from the end of the first run through the restart to the end', () => {
   const { game } = play(good, 1);
   finishTalking(game);
   const { root, draw } = screen(game);

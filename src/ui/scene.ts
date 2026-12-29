@@ -1,6 +1,6 @@
 /** The picture at the top: the farm, coming back to life piece by piece. */
 import { TUNING } from '../content';
-import { has } from '../farm';
+import { has, running } from '../farm';
 import type { Growing, State } from '../types';
 import { attr, h, type View } from './dom';
 
@@ -50,9 +50,9 @@ export function scene(): View {
     update(s: State) {
       barn(has(s, 'barn'));
       mill(has(s, 'mill'));
-      attr(el, 'data-turning', String(has(s, 'mill') && s.grinding));
+      attr(el, 'data-turning', String(has(s, 'mill')));
       if (tractor) {
-        attr(tractor, 'visibility', has(s, 'tractor') ? 'visible' : 'hidden');
+        attr(tractor, 'visibility', running(s) ? 'visible' : 'hidden');
         attr(tractor, 'transform', `translate(${(s.tractor * 430 - 34).toFixed(1)} 0)`);
       }
       cows.forEach((e, i) => attr(e, 'visibility', i < s.cows ? 'visible' : 'hidden'));

@@ -15,7 +15,7 @@ function write(key: string, value: unknown): void {
 
 const isSave = (v: unknown): v is { state: State } =>
   typeof v === 'object' && v !== null && 'state' in v
-  && typeof v.state === 'object' && v.state !== null && 'version' in v.state && v.state.version === 4;
+  && typeof v.state === 'object' && v.state !== null && 'version' in v.state && v.state.version === 5;
 
 export function loadGame(): State | null {
   const saved = read(GAME);

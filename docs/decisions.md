@@ -2,6 +2,17 @@
 
 Newest first. Each entry says what changed, why, and what was rejected.
 
+## 2026-12-29: The collector's cut is in the prices
+
+Zenon found it unpleasant when the collector came and took a pile of grain, and chose to have his cut inside every price instead.
+
+- **One rule:** once he has been, every price has a part for him on top, 2 in 10 for each field and cow in his book after the first field. Nothing leaves the stores except to buy something. This replaces the bills, the switch for giving him grain, and the count of every harvest.
+- **Growing the farm is what raises prices,** and leaving fields or cows out of the book brings them down at once.
+- **He takes something only at the very end of a run,** when every field and cow is there. The next run begins from a bare field, so nobody plays on with the loss. Rejected: beginning the next run with something kept from the last, which Zenon said makes no sense.
+- **Starting again makes things cheaper, not faster.** Known steps cost about a third. The 1.7 times speed of the second run is gone.
+- **The first run shows a third cow it will not reach,** and the second run gets her for a third of the price.
+- **The mill's switch and the dry summer are gone.** The switch only mattered for paying bills, and the dry summer was there to make a bill too big.
+
 ## 2026-12-29: Fields are plots you tap
 
 Zenon played the farm. The core loop is fine; these are the changes that were asked for.
@@ -11,12 +22,11 @@ Zenon played the farm. The core loop is fine; these are the changes that were as
 - **A tractor harvests, and a seed drill behind it plants.** It is one machine on one clock with two things to get for it. Rejected: a second machine with a clock of its own, which would be one more thing to watch and nothing more to decide.
 - **Hands still beat the tractor,** because ripe crops wait for its next pass. Once the drill is on, one tap cuts and plants, so tapping always helps and is never needed.
 - **The cows have their own page.** It says how many fields the herd eats and can turn a field to hay or back, so the trade is made where its price shows.
-- **The collector first comes after the drill,** not after the mill, so nobody is asked for grain while still planting by hand.
+- **The collector first comes after the drill,** once the farm runs by itself.
 
 ## 2026-12-29: After two fresh reviews of the farm
 
 - **Every line stays up long enough to read.** New ones wait their turn, and everything said so far opens with a tap.
-- **Small bills are a set amount,** due only once enough grain has come in, so there is never a bill for nothing and doing well never costs more.
 - **A handful found when the store is empty goes straight into the ground.** Given as grain, it could be milled for free bread.
 - **Changing a field keeps the wheat that is already growing in it,** so trying another split costs nothing.
 - **Milk grows with the hay the cows get, and later steps cost milk as well as bread.** Before, one split was right for the whole run. Now the best split moves with whatever the next step needs.
@@ -29,14 +39,10 @@ Zenon played the lamp prototype and found the first loop unclear, and the limits
 
 - **Fields are what the player splits.** Each one grows wheat or hay, or rests. They come from clearing land, so nobody has to explain where they came from. Rejected: people as the thing you split.
 - **Grain and seed are one pile,** because they trade one for one. A button to turn one into the other would be a tap with no choice in it.
-- **One bill rule makes every wall.** The collector asks for a share of the grain he can count. Land at 1.6 back for each seed can part with 3 in 8, so a bill for half of every harvest has no end. The screen says so instead of showing a figure that keeps moving. Rejected: a fixed amount with no deadline, which anyone can wait out.
-- **Small bills are fixed when he comes.** While they also grew, paying three in ten took over ten minutes and felt like a leak.
-- **He never takes anything himself,** and nothing built is ever lost. While he waits, one switch sends him whatever the farm can spare, ahead of the mill.
 - **Rest works across the whole farm:** one resting field keeps three wheat fields strong. Rejected: each field tiring by itself, which means a chore every minute and no new decision.
 - **The barn is for animals.**
 - **Amounts are vague words until the collector starts counting.**
 - **Nothing moves while the app is closed.**
-- **The second time through, everything runs 1.7 times faster** and known steps cost about a third.
 
 ## 2026-12-29: The written words are kept out of this repository
 

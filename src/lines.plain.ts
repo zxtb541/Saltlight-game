@@ -17,6 +17,8 @@ const PROJECTS: Record<Project, ProjectWords> = {
   rest: project('Let a field rest', 'The wheat is getting thinner.', 'A field can be left to rest.'),
   manure: project('Spread the manure', 'The heap is getting big.', 'Wheat fields give more.'),
   sundays: project('Work seven days', 'One day in seven is idle.', 'Everything runs faster.'),
+  hideFields: project('Leave the new fields out of his book', 'He only counts the fields he is shown.', 'He counts one field.'),
+  hideCows: project('Leave the cows out of his book', 'He only counts the cows he is shown.', 'He counts one cow.'),
   field5: project('Clear a fifth field', 'There is more land.', 'There are five fields.'),
   cow3: project('Trade for a third cow', 'There is room for another cow.', 'Three cows.'),
   field6: project('Clear a sixth field', 'There is more land.', 'There are six fields.')
@@ -24,16 +26,14 @@ const PROJECTS: Record<Project, ProjectWords> = {
 
 export const LINES: Lines = {
   title: 'Miller prototype',
-  opening: { 1: 'There is some grain and a bare field.', 2: 'From the beginning, faster.' },
+  opening: { 1: 'There is some grain and a bare field.', 2: 'From the beginning, for less.' },
   grind: { 1: 'Grind some', 2: 'Grind some' },
   firstHarvest: { 1: 'More came back than went in.', 2: 'More came back than went in.' },
   projects: { 1: PROJECTS, 2: PROJECTS },
   asides: { 1: [], 2: [] },
-  arrives: { 1: ['The collector is here.', 'The collector is back.', 'The collector is back.', 'He wants half.'], 2: ['The collector is here.', 'He wants half.', 'He wants half again.'] },
-  settled: { 1: ['Paid.', 'Paid.', 'Paid.'], 2: ['Paid.', 'Paid.'] },
-  leaveOut: { label: 'Leave a field out of the count', thought: 'He only counts the fields he is shown.', after: 'One field is not on his list.' },
-  dry: 'It is a dry summer.',
-  stuck: { 1: 'That bill cannot be paid.', 2: 'That bill cannot be paid.' },
+  met: { 1: 'The collector gets a cut of everything now.', 2: 'The collector gets a cut of everything now.' },
+  book: { 1: { 3: 'His cut goes up.', 5: 'His cut is half.' }, 2: { 2: 'His cut goes up.' } },
+  taken: { 1: ['He takes something for what is owed.'], 2: ['He takes something for what is owed.'] },
   again: 'Start again',
   end: { heading: 'That is all there is so far', body: 'The rest is not built yet.' }
 };

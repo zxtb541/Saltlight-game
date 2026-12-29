@@ -1,6 +1,6 @@
 /** How quantities read. They stay vague until there is a reason to count. */
-import { STOCK_NAMES } from './content';
-import { cost, count, exact, hayMade, hayPerField, hayWanted, short, spareShare, takenShare, yieldOf } from './farm';
+import { STOCK_NAMES, TUNING } from './content';
+import { cost, count, cowsSeen, cutOf, exact, fieldsSeen, hayMade, hayPerField, hayWanted, inBook, short, yieldOf } from './farm';
 import { STOCKS, type Field, type Project, type State, type Stock } from './types';
 
 export const whole = (n: number): string => Math.floor(n + 1e-6).toLocaleString('en-US');
@@ -12,7 +12,7 @@ export function list(parts: string[]): string {
 
 const VAGUE = [[1, 'none'], [10, 'a little'], [25, 'some'], [60, 'plenty']] as const;
 export const amount = (s: State, k: Stock): string =>
-  exact(s) ? whole(s.stock[k]) : (VAGUE.find(([below]) => s.stock[k] < below)?.[1] ?? 'more than enough');
+  exact(s) ? whole(s.stock[k]) : (VAGUE.find(([below]) => s.stock[k] < below)?.[1] ?? 'a lot');
 
 export const rate = (n: number): string => (Math.abs(n) < 0.05 ? '' : `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(1)}/s`);
 
@@ -32,12 +32,20 @@ export function hayLine(s: State): string {
   if (count(s, 'hay') === 0) return s.stock.hay > 0 ? 'Living off what is in the loft' : 'No hay, so no milk';
   return hayWanted(s) > hayMade(s) + 0.01 ? 'They would eat more and give more' : 'Enough, and some to spare';
 }
-/** Sets what he takes beside what the farm can part with, which is the whole problem. */
-export const balance = (s: State): string =>
-  `He takes ${inTen(takenShare(s))} of every 10 you bring in. You can spare ${inTen(spareShare(s))} and still plant again.`;
+const many = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
+export const bookLine = (s: State): string => `His book: ${[many(fieldsSeen(s), 'field'), ...(cowsSeen(s) > 0 ? [many(cowsSeen(s), 'cow')] : [])].join(', ')}`;
+/** The part of a price that is his, in the order the price is written. */
+export function hisLine(s: State, p: Project): string {
+  const his = cutOf(s, p);
+  const parts = STOCKS.filter(k => (his[k] ?? 0) > 0).map(k => String(his[k]));
+  return parts.length > 0 ? `${list(parts)} of it his` : '';
+}
+export const cutLine = (s: State): string => {
+  const more = inBook(s) * TUNING.cutEach * 10;
+  return more === 0 ? 'Nothing for him' : `${more.toFixed(0)} for him on every 10`;
+};
 
 export function fieldLine(s: State, f: Field): string {
-  if (f.uncounted) return '';
   if (f.crop === 'rest') return '';
   if (f.crop === 'hay') return s.stock.hay < 5 && hayWanted(s) > hayMade(s) + 0.01 ? 'Not enough' : 'For the cows';
   return exact(s) ? `${yieldOf(s).toFixed(2)} for 1` : '';

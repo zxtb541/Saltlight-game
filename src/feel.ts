@@ -11,12 +11,10 @@ const SOUNDS: Record<Cue, Note[]> = {
   plant:   [{ hz: 170, at: 0, for: 0.07, loud: 0.07, wave: 'triangle', to: 105 }],
   reap:    [chime(523, 0, 0.07, 0.16), chime(1046, 0.02, 0.02, 0.12)],
   pass:    [{ hz: 92, at: 0, for: 0.16, loud: 0.035, wave: 'triangle', to: 78 }, { hz: 520, at: 0.05, for: 0.07, loud: 0.014, wave: 'sine', to: 610 }],
-  give:    [{ hz: 210, at: 0, for: 0.1, loud: 0.06, wave: 'triangle', to: 150 }],
   reveal:  [chime(330, 0, 0.06, 0.6), chime(494, 0.12, 0.06, 0.8)],
   built:   [{ hz: 147, at: 0, for: 0.12, loud: 0.12, wave: 'triangle' }, chime(440, 0.08, 0.08), chime(659, 0.16, 0.08, 0.6)],
   animal:  [{ hz: 150, at: 0, for: 0.5, loud: 0.09, wave: 'triangle', to: 112 }, chime(523, 0.35, 0.07, 0.3), chime(784, 0.45, 0.07, 0.7)],
   visit:   [{ hz: 150, at: 0, for: 0.07, loud: 0.12, wave: 'triangle' }, { hz: 150, at: 0.22, for: 0.07, loud: 0.12, wave: 'triangle' }],
-  paid:    [chime(523, 0, 0.08, 0.3), chime(659, 0.09, 0.08, 0.3), chime(784, 0.18, 0.08, 0.7)],
   relief:  [chime(392, 0, 0.08, 0.5), chime(587, 0.14, 0.08, 0.6), chime(784, 0.3, 0.07, 1.1)],
   stuck:   [{ hz: 196, at: 0, for: 0.9, loud: 0.07, wave: 'sine', to: 147 }],
   again:   [{ hz: 98, at: 0, for: 1.8, loud: 0.12, wave: 'sine', to: 147 }, chime(440, 0.9, 0.05, 1.2)]
@@ -27,8 +25,8 @@ const CLIMB = [0, 2, 4, 7, 9, 12, 14, 16];
 
 /** Milliseconds on, off, on. Cues that are not listed make no buzz. */
 const BUZZES: Partial<Record<Cue, number[]>> = {
-  hand: [8], tap: [8], plant: [8], reap: [12], give: [10], built: [18, 40, 18], animal: [18, 40, 25], visit: [25, 60, 25],
-  paid: [15, 40, 25], relief: [15, 40, 30], stuck: [40], again: [60, 80, 60]
+  hand: [8], tap: [8], plant: [8], reap: [12], built: [18, 40, 18], animal: [18, 40, 25], visit: [25, 60, 25],
+  relief: [15, 40, 30], stuck: [40], again: [60, 80, 60]
 };
 
 export class Feel {

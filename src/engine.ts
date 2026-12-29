@@ -2,18 +2,18 @@
 import { LINES } from '#lines';
 import { PROJECT_INFO, TUNING } from './content';
 import {
-  CROSSES_MIND, canSow, cost, counted, growSeconds, has, hayWanted, isDry, nextVisit, owed, passSeconds, restGoal, short, spare, speed, toLeaveOut, yieldOf
+  CROSSES_MIND, canSow, cost, drilled, growSeconds, has, hayWanted, inBook, passSeconds, restGoal, short, spare, speed, waiting, yieldOf, running
 } from './farm';
 import { CROPS, PROJECTS, STOCKS, type Crop, type Cue, type Field, type Game, type Project, type Run, type State } from './types';
 
-const newField = (): Field => ({ crop: 'wheat', plots: Array.from({ length: TUNING.plots }, () => null), tally: 0, uncounted: false });
+const newField = (): Field => ({ crop: 'wheat', plots: Array.from({ length: TUNING.plots }, () => null) });
 
 function newState(run: Run): State {
   return {
-    version: 4, run, phase: 'play', time: 0,
+    version: 5, run, phase: 'play', time: 0,
     stock: { grain: TUNING.startGrain[run], flour: 0, bread: 0, hay: 0, milk: 0 },
-    fields: [newField()], cows: 0, strength: 1, grinding: true, busy: 0, tractor: 0, sown: 0,
-    offered: [], done: [], settled: 0, visit: null, season: 0,
+    fields: [newField()], cows: 0, strength: 1, busy: 0, tractor: 0, sown: 0,
+    offered: [], done: [], met: false, taken: false, season: 0,
     said: [], log: [LINES.opening[run]], unsaid: [], hush: readTime(LINES.opening[run])
   };
 }
@@ -56,9 +56,7 @@ function reap(s: State, f: Field, plot: number): boolean {
   f.plots[plot] = null;
   if (ripe.crop === 'hay') s.stock.hay += TUNING.hayPerPlot;
   else {
-    const grain = TUNING.handful * yieldOf(s);
-    s.stock.grain += grain;
-    f.tally += grain;
+    s.stock.grain += TUNING.handful * yieldOf(s);
     sayOnce(s, 'harvest', LINES.firstHarvest[s.run]);
   }
   return true;
@@ -70,7 +68,7 @@ export function workPlot(g: Game, field: number, plot: number): boolean {
   const f = s.fields[field];
   if (!f || s.phase === 'end') return false;
   const cut = reap(s, f, plot);
-  const sown = (!cut || has(s, 'drill')) && sow(s, f, plot);
+  const sown = (!cut || drilled(s)) && sow(s, f, plot);
   if (!cut && !sown) return false;
   cue(g, cut ? 'reap' : 'plant');
   return true;
@@ -101,78 +99,29 @@ export function setCrop(g: Game, index: number, crop: Crop): void {
   f.plots = f.plots.map(x => (x?.crop === 'wheat' ? x : null));
 }
 
-/** Moves one field from one crop to another. A field left out of the count goes last, so it keeps its wheat. */
+/** Moves one field from one crop to another. */
 export function moveField(g: Game, from: Crop, to: Crop): void {
-  const found = g.state.fields.map((f, i) => ({ f, i })).filter(x => x.f.crop === from);
-  const pick = found.filter(x => !x.f.uncounted).pop() ?? found.pop();
-  if (pick) setCrop(g, pick.i, to);
+  setCrop(g, g.state.fields.map(f => f.crop).lastIndexOf(from), to);
 }
 
 export function takeOn(g: Game, p: Project): void {
   const s = g.state;
-  if (s.phase === 'end' || has(s, p) || !s.offered.includes(p) || short(s, p).length > 0) return;
+  if (s.phase !== 'play' || has(s, p) || !s.offered.includes(p) || short(s, p).length > 0) return;
   const price = cost(s, p);
   for (const k of STOCKS) s.stock[k] -= price[k] ?? 0;
   s.done.push(p);
   const { field, cow } = PROJECT_INFO[p];
   if (field) s.fields.push(newField());
   if (cow) s.cows++;
+  s.season = 0;
   const words = LINES.projects[s.run][p];
   // Wondering about it makes no sense once it is done.
   s.unsaid = s.unsaid.filter(line => line !== words.thought);
   say(s, words.after);
-  cue(g, cow ? 'animal' : 'built');
+  cue(g, p === 'hideFields' || p === 'hideCows' ? 'relief' : cow ? 'animal' : 'built');
 }
 
-export function setGrinding(g: Game, on: boolean): void { g.state.grinding = on; }
-
-/** While this is on, everything the farm can spare goes to the collector before the mill. */
-export function setGiving(g: Game, on: boolean): void {
-  if (!g.state.visit) return;
-  g.state.visit.giving = on;
-  if (on) cue(g, 'give');
-}
-
-/** Moves what is spare over to him, and sees him off once the bill is met. */
-function pay(g: Game): void {
-  const s = g.state;
-  if (!s.visit) return;
-  if (s.visit.giving) {
-    const n = Math.min(owed(s) ?? Infinity, spare(s));
-    s.stock.grain -= n;
-    s.visit.paid += n;
-  }
-  if (owed(s) !== 0) return;
-  say(s, LINES.settled[s.run][s.settled]);
-  s.visit = null;
-  s.season = 0;
-  s.settled++;
-  cue(g, 'paid');
-}
-
-/** Leaves a wheat field out of the count, along with what it has given so far. He closes his book on the rest. */
-export function leaveOut(g: Game): void {
-  const s = g.state;
-  const f = toLeaveOut(s);
-  if (!f || !s.visit) return;
-  const before = counted(s);
-  f.uncounted = true;
-  closeBook(s, before > 0 ? counted(s) / before : 0);
-  sayOnce(s, 'leaveOut', LINES.leaveOut.after);
-  cue(g, 'relief');
-}
-/** Fixes the bill at his share of the count he came for, and starts the next count from nothing. */
-function closeBook(s: State, seen = 1): void {
-  const info = nextVisit(s);
-  if (!s.visit || !info) return;
-  s.visit.due = Math.ceil(info.after * info.share * seen);
-  // Anything given beyond that comes back.
-  s.stock.grain += Math.max(0, s.visit.paid - s.visit.due);
-  s.visit.paid = Math.min(s.visit.paid, s.visit.due);
-  for (const f of s.fields) f.tally = 0;
-}
-
-/** Starting over, with everything quicker. */
+/** Starting over. What has been told already costs far less this time. */
 export function startAgain(g: Game): void {
   const s = g.state;
   if (s.phase !== 'stuck') return;
@@ -194,7 +143,7 @@ function grow(s: State, seconds: number): void {
 /** The tractor goes round on its own clock. Each pass cuts what is ripe, and with the drill on it also plants what is bare. */
 function drive(g: Game, dt: number): void {
   const s = g.state;
-  if (!has(s, 'tractor')) return;
+  if (!running(s)) return;
   s.tractor += dt / passSeconds(s);
   if (s.tractor < 1) return;
   s.tractor -= 1;
@@ -202,7 +151,7 @@ function drive(g: Game, dt: number): void {
   for (const f of s.fields) {
     for (let i = 0; i < f.plots.length; i++) {
       if (reap(s, f, i)) worked++;
-      if (has(s, 'drill') && sow(s, f, i)) worked++;
+      if (drilled(s) && sow(s, f, i)) worked++;
     }
   }
   if (worked > 0) cue(g, 'pass');
@@ -221,10 +170,9 @@ export function step(g: Game, dt: number): void {
 
   grow(s, dt);
   drive(g, dt);
-  pay(g);
 
   const pace = speed(s) * dt;
-  if (has(s, 'mill') && s.grinding) {
+  if (has(s, 'mill')) {
     const n = Math.min(TUNING.millGrain * pace, spare(s));
     s.stock.grain -= n;
     s.stock.flour += n;
@@ -251,30 +199,36 @@ function aside(s: State): void {
   const told = s.said.filter(k => k.startsWith('aside')).length;
   const line = LINES.asides[s.run][told];
   const settledIn = s.run === 1 ? has(s, 'mill') : s.cows > 0;
-  if (!line || !settledIn || s.visit || s.unsaid.length > 0) return;
+  if (!line || !settledIn || s.unsaid.length > 0) return;
   if (s.time > TUNING.asideSeconds * (told + 1) * (s.run === 1 ? 3 : 1.5)) sayOnce(s, `aside${told}`, line);
 }
 
+/** He turns up once, and from then on he is only ever a part of what things cost. Then, when there is no more to be got, he comes for the rest. */
 function collector(g: Game, dt: number): void {
   const s = g.state;
-  const info = nextVisit(s);
-  if (!info || !has(s, 'drill')) return;
   s.season += dt;
-  if (isDry(s)) sayOnce(s, 'dry', LINES.dry);
-  if (!s.visit) {
-    const early = s.season < TUNING.quietSeconds / speed(s) + (info.dry ? TUNING.drySeconds : 0);
-    // Only the last bill of a run comes whatever the fields have done, so that a run can always end.
-    const enough = counted(s) >= info.after || (info.wall && s.season >= TUNING.seasonSeconds);
-    if (early || !enough) return;
-    s.visit = { due: null, paid: 0, giving: false, waited: 0 };
-    if (!info.open) closeBook(s);
-    say(s, LINES.arrives[s.run][s.settled]);
+  if (!s.met) {
+    // He never turns up in between the player affording something and getting it.
+    const ready = waiting(s).some(p => Object.keys(cost(s, p)).length > 0 && short(s, p).length === 0);
+    if (!has(s, 'drill') || s.season < TUNING.metAfter || ready) return;
+    s.met = true;
+    say(s, LINES.met[s.run]);
     cue(g, 'visit');
   }
-  s.visit.waited += dt;
-  if (info.wall && s.phase === 'play' && s.visit.waited > TUNING.stuckSeconds) {
-    s.phase = 'stuck';
-    say(s, LINES.stuck[s.run]);
-    cue(g, 'stuck');
-  }
+  const line = LINES.book[s.run][inBook(s)];
+  if (line) sayOnce(s, `book${inBook(s)}`, line);
+  if (s.taken || !settledUp(s)) return;
+  s.taken = true;
+  s.phase = 'stuck';
+  if (s.run === 1) s.cows--;
+  for (const said of LINES.taken[s.run]) say(s, said);
+  cue(g, 'stuck');
+}
+/** Whether every field and cow of this run is there, and there has been a while to enjoy them. */
+function settledUp(s: State): boolean {
+  const farm = PROJECTS.filter(p => {
+    const { run, field, cow, reach } = PROJECT_INFO[p];
+    return (field || cow) && run <= s.run && !(s.run === 1 && reach);
+  });
+  return s.season >= TUNING.endsAfter && farm.every(p => has(s, p));
 }

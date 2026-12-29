@@ -1,10 +1,10 @@
 /** The farm under the picture: what there is, what each field grows, and what he is thinking about. */
 import { LINES } from '#lines';
 import { CROP_NAMES, STOCK_NAMES, TUNING } from '../content';
-import { cropsOpen, leaveOut, moveField, setCrop, setGiving, setGrinding, takeOn, workPlot } from '../engine';
-import { canSow, count, exact, flows, has, nearness, nextVisit, owed, short, spareShare, takenShare, toLeaveOut, waiting } from '../farm';
+import { cropsOpen, moveField, setCrop, takeOn, workPlot } from '../engine';
+import { canSow, count, drilled, exact, flows, has, nearness, running, short, waiting } from '../farm';
 import { PROJECTS, STOCKS, type Game, type Project } from '../types';
-import { amount, balance, fieldLine, hayLine, herdLine, needs, rate, whole } from '../words';
+import { amount, bookLine, cutLine, fieldLine, hayLine, herdLine, hisLine, needs, rate, whole } from '../words';
 import { attr, button, fill, flag, h, pulse, rise, show, text, type Do, type View } from './dom';
 
 export function stores(): View {
@@ -21,26 +21,9 @@ export function stores(): View {
       for (const i of items) {
         show(i.el, i.k === 'grain' || (i.k === 'flour' || i.k === 'bread' ? has(s, 'grind') : has(s, 'cow1')));
         text(i.value, amount(s, i.k));
-        text(i.change, exact(s) && has(s, 'drill') ? rate(now[i.k]) : '');
+        text(i.change, exact(s) && drilled(s) ? rate(now[i.k]) : '');
         flag(i.change, 'bad', now[i.k] < -0.05);
       }
-    }
-  };
-}
-
-export function mill(act: Do): View {
-  const state = h('b', '');
-  let on = true;
-  const press = button('mill-switch', () => act(g => setGrinding(g, !on)), h('span', '', 'The mill'), state);
-  const el = h('section', '', press);
-  return {
-    el,
-    update(s) {
-      show(el, has(s, 'mill'));
-      on = s.grinding;
-      text(state, s.visit?.giving ? 'Waiting, he gets the grain first' : !on ? 'Stopped, so the grain piles up' : 'Grinding the spare grain');
-      flag(press, 'off', !on);
-      attr(press, 'aria-pressed', String(on));
     }
   };
 }
@@ -114,7 +97,7 @@ export function fields(act: Do, miss: () => void): View {
     update(s) {
       exactly = exact(s);
       const choice = cropsOpen(s).length > 1;
-      const byHand = !has(s, 'drill');
+      const byHand = !drilled(s);
       show(top, choice && s.fields.every(f => f.crop === 'wheat'));
       flag(grid, 'one', s.fields.length === 1);
       flag(grid, 'sown', !byHand);
@@ -126,8 +109,9 @@ export function fields(act: Do, miss: () => void): View {
         t.head.disabled = !choice;
         text(t.crop, CROP_NAMES[f.crop]);
         text(t.line, fieldLine(s, f));
-        text(t.title, f.uncounted ? 'Not counted' : t.name);
-        flag(t.title, 'mark', f.uncounted);
+        const hidden = i > 0 && has(s, 'hideFields');
+        text(t.title, hidden ? 'Not counted' : t.name);
+        flag(t.title, 'mark', hidden);
         attr(t.el, 'data-crop', f.crop);
         t.plots.forEach((p, n) => {
           const x = f.plots[n] ?? null;
@@ -157,7 +141,7 @@ export function tractor(): View {
   return {
     el,
     update(s) {
-      show(el, has(s, 'tractor'));
+      show(el, running(s));
       text(does, has(s, 'drill') ? 'Harvests and plants' : 'Harvests what is ripe');
       const to = `translateX(${(s.tractor * 100).toFixed(1)}%)`;
       if (machine.style.transform !== to) machine.style.transform = to;
@@ -187,7 +171,7 @@ export function barn(act: Do): View {
   return {
     el,
     update(s) {
-      stalls.forEach((x, i) => { show(x.cow, i < s.cows); show(x.empty, i >= s.cows); flag(x.el, 'taken', i < s.cows); });
+      stalls.forEach((x, i) => { show(x.cow, i < s.cows); show(x.empty, i >= s.cows); text(x.empty, s.taken && s.run === 1 && i === s.cows ? 'He took her' : 'Empty stall'); flag(x.el, 'taken', i < s.cows); });
       show(eat, s.cows > 0);
       show(feed, s.cows > 0);
       text(eat, herdLine(s));
@@ -200,17 +184,18 @@ export function barn(act: Do): View {
 }
 
 /** Which of the things on his mind belong on the cows' page. */
-const IN_THE_BARN: Project[] = ['cow1', 'cow2', 'cow3', 'manure'];
+const IN_THE_BARN: Project[] = ['cow1', 'cow2', 'cow3', 'manure', 'hideCows'];
 export type Page = 'fields' | 'barn';
 export const pageOf = (p: Project): Page => (IN_THE_BARN.includes(p) ? 'barn' : 'fields');
 
 export function thoughts(act: Do, page: Page): View {
   const items = PROJECTS.filter(p => pageOf(p) === page).map(p => {
     const label = h('div', 'name');
-    const need = h('div', 'needs');
+    const need = h('span', '');
+    const his = h('span', 'his');
     const bar = h('div', 'fill');
-    const el = button('thought', () => act(g => takeOn(g, p)), bar, label, need);
-    return { p, el, label, need, bar };
+    const el = button('thought', () => act(g => takeOn(g, p)), bar, label, h('div', 'needs', need, his));
+    return { p, el, label, need, his, bar };
   });
   const el = h('section', 'thoughts', ...items.map(i => i.el));
   return {
@@ -228,44 +213,23 @@ export function thoughts(act: Do, page: Page): View {
         i.el.disabled = !ready;
         fill(i.bar, ready ? 0 : nearness(s, i.p));
         text(i.need, needs(s, i.p));
+        text(i.his, hisLine(s, i.p));
       }
     }
   };
 }
 
-/** The bill, and the one way round it. */
-export function visitor(act: Do): View {
-  const title = h('h2', '');
-  const left = h('p', '');
-  const sum = h('p', 'note');
-  const bar = h('div', 'fill');
-  const paid = h('div', 'bar', bar);
-  let giving = false;
-  const pay = button('give', () => act(g => setGiving(g, !giving)));
-  // It turns up where a plot may just have been, so a tap already on its way must not press it.
-  let since = 0;
-  const skip = button('skip', () => { if (performance.now() - since > 1200) act(leaveOut); }, h('div', 'name', LINES.leaveOut.label), h('div', 'does', LINES.leaveOut.thought));
-  const el = h('section', 'visitor', title, left, paid, sum, skip, pay);
+/** What he has written down, and what that adds to every price. */
+export function book(): View {
+  const seen = h('span', '');
+  const cut = h('b', '');
+  const el = h('section', 'book', seen, cut);
   return {
     el,
     update(s) {
-      show(el, s.visit !== null);
-      const info = nextVisit(s);
-      if (!s.visit || !info) return;
-      const due = owed(s);
-      text(title, `He wants ${info.share === 0.5 ? 'half' : `${info.share * 10} in every 10`} of the grain`);
-      text(left, due === null ? 'It comes out of every harvest, so there\'s no end to it.' : `${whole(due)} still to give`);
-      show(paid, due !== null);
-      fill(bar, due === null ? 0 : s.visit.paid / (s.visit.paid + due));
-      show(sum, due === null && takenShare(s) > spareShare(s));
-      text(sum, balance(s));
-      giving = s.visit.giving;
-      text(pay, giving ? 'Giving him whatever is spare' : 'Give him what we can spare');
-      flag(pay, 'primary', !giving);
-      attr(pay, 'aria-pressed', String(giving));
-      const offered = toLeaveOut(s) !== null;
-      if (offered && skip.hidden) since = performance.now();
-      show(skip, offered);
+      show(el, s.met);
+      text(seen, bookLine(s));
+      text(cut, cutLine(s));
     }
   };
 }

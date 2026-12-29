@@ -6,7 +6,7 @@ import { has, short, waiting } from '../farm';
 import type { Prefs } from '../save';
 import type { Cue, State } from '../types';
 import { attr, button, fill, flag, h, pulse, show, text, wipeButton, type Do, type View } from './dom';
-import { barn, fields, mill, pageOf, stores, thoughts, tractor, visitor, type Page } from './farm';
+import { barn, book, fields, pageOf, stores, thoughts, tractor, type Page } from './farm';
 import { scene } from './scene';
 
 export interface Actions {
@@ -20,7 +20,7 @@ export interface Actions {
   setPref: (key: keyof Prefs, on: boolean) => void;
 }
 /** Cues that come too often to draw the eye to what he says. */
-const QUIET: Cue[] = ['hand', 'tap', 'plant', 'reap', 'pass', 'give'];
+const QUIET: Cue[] = ['hand', 'tap', 'plant', 'reap', 'pass'];
 export interface App { update(s: State): void; react(cues: Cue[]): void }
 
 function handButton(hold: Actions['grind']): { el: HTMLButtonElement; label: HTMLElement; bar: HTMLElement } {
@@ -64,10 +64,10 @@ export function mount(root: HTMLElement, a: Actions): App {
   attr(log, 'aria-live', 'polite');
 
   const pages: Record<Page, View[]> = {
-    fields: [tractor(), fields(a.act, a.miss), mill(a.act), thoughts(a.act, 'fields')],
-    barn: [barn(a.act), thoughts(a.act, 'barn')]
+    fields: [tractor(), fields(a.act, a.miss), book(), thoughts(a.act, 'fields')],
+    barn: [barn(a.act), book(), thoughts(a.act, 'barn')]
   };
-  const shared = [visitor(a.act), stores()];
+  const shared = [stores()];
   const views = [...shared, ...pages.fields, ...pages.barn];
   const sheets = { fields: h('div', 'page', ...pages.fields.map(v => v.el)), barn: h('div', 'page', ...pages.barn.map(v => v.el)) };
   const main = h('main', '', ...shared.map(v => v.el), sheets.fields, sheets.barn);
@@ -117,8 +117,7 @@ export function mount(root: HTMLElement, a: Actions): App {
     react(cues) {
       if (cues.some(c => !QUIET.includes(c))) pulse(log, 'news');
       if (cues.includes('built') || cues.includes('animal')) pulse(top, 'mended-now');
-      if (cues.includes('paid') || cues.includes('relief')) pulse(main, 'lighter');
-      if (cues.includes('visit')) main.scrollTop = 0;
+      if (cues.includes('relief')) pulse(main, 'lighter');
       if (cues.includes('again')) { main.scrollTop = 0; pulse(root, 'again'); }
     }
   };
